@@ -143,10 +143,10 @@ export default function ProjectsLibraryClient({
             <p className="theme-eyebrow text-xs font-semibold uppercase tracking-[0.24em]">
               Project Library
             </p>
-            <h1 className="mt-3 text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl">
+            <h1 className="mt-3 text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl dark:text-slate-50">
               Your generated workspaces
             </h1>
-            <p className="mt-4 text-sm leading-7 text-slate-600">
+            <p className="mt-4 text-sm leading-7 text-slate-600 dark:text-slate-300">
               Reopen any saved project to inspect its preview, files, blueprint,
               and generated database. Everything here is tied directly to your
               signed-in workspace.
@@ -180,10 +180,10 @@ export default function ProjectsLibraryClient({
           <div className="theme-icon-badge mx-auto inline-flex h-16 w-16 items-center justify-center rounded-[22px]">
             <ProjectsGlyph />
           </div>
-          <p className="mt-6 text-2xl font-bold text-slate-950">
+          <p className="mt-6 text-2xl font-bold text-slate-950 dark:text-slate-50">
             No saved projects yet
           </p>
-          <p className="mx-auto mt-3 max-w-2xl text-sm leading-7 text-slate-500">
+          <p className="mx-auto mt-3 max-w-2xl text-sm leading-7 text-slate-500 dark:text-slate-400">
             Generate your first product from the main builder and it will appear
             here automatically with preview, files, and project database access.
           </p>
@@ -213,15 +213,15 @@ export default function ProjectsLibraryClient({
                   >
                     {humanize(project.status)}
                   </StatusBadge>
-                  <span className="text-xs uppercase tracking-[0.16em] text-slate-400">
+                  <span className="text-xs uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
                     Updated {formatDate(project.updatedAt)}
                   </span>
                 </div>
 
-                <h2 className="mt-5 text-2xl font-bold text-slate-950">
+                <h2 className="mt-5 text-2xl font-bold text-slate-950 dark:text-slate-50">
                   {project.displayName}
                 </h2>
-                <p className="mt-3 line-clamp-3 text-sm leading-7 text-slate-600">
+                <p className="mt-3 line-clamp-3 text-sm leading-7 text-slate-600 dark:text-slate-300">
                   {project.description}
                 </p>
 
@@ -253,7 +253,7 @@ export default function ProjectsLibraryClient({
                 </div>
 
                 <div className="theme-dark-panel mt-5 rounded-[24px] px-4 py-4 text-sm text-slate-300">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
                     Original prompt
                   </p>
                   <p className="mt-2 leading-7 text-slate-200">
@@ -272,7 +272,7 @@ export default function ProjectsLibraryClient({
                     type="button"
                     onClick={() => openDeleteDialog(project)}
                     disabled={isDeleting}
-                    className="theme-status-danger inline-flex rounded-full px-5 py-3 text-sm font-semibold transition hover:-translate-y-0.5 hover:border-rose-300 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="theme-status-danger inline-flex rounded-full px-5 py-3 text-sm font-semibold transition hover:-translate-y-0.5 hover:border-rose-300 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-rose-500/30 dark:hover:bg-rose-500/15"
                   >
                     {isDeleting ? 'Deleting...' : 'Delete project'}
                   </button>
@@ -325,7 +325,7 @@ function StatusBadge({
 function StatPill({ label, value }: { label: string; value: string }) {
   return (
     <span className="theme-chip-muted rounded-full px-4 py-2 text-sm">
-      <span className="font-semibold text-slate-900">{value}</span> {label}
+      <span className="font-semibold text-slate-900 dark:text-slate-100">{value}</span> {label}
     </span>
   );
 }
@@ -333,10 +333,10 @@ function StatPill({ label, value }: { label: string; value: string }) {
 function MetaChip({ label, value }: { label: string; value: string }) {
   return (
     <span className="theme-chip-muted rounded-full px-3 py-1.5 text-xs">
-      <span className="font-semibold uppercase tracking-[0.14em] text-slate-400">
+      <span className="font-semibold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
         {label}
       </span>{' '}
-      <span className="font-medium text-slate-700">{value}</span>
+      <span className="font-medium text-slate-700 dark:text-slate-300">{value}</span>
     </span>
   );
 }
@@ -344,10 +344,10 @@ function MetaChip({ label, value }: { label: string; value: string }) {
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="theme-card rounded-[22px] px-4 py-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
         {label}
       </p>
-      <p className="mt-2 text-xl font-bold text-slate-950">{value}</p>
+      <p className="mt-2 text-xl font-bold text-slate-950 dark:text-slate-50">{value}</p>
     </div>
   );
 }
@@ -399,7 +399,7 @@ function DeleteProjectDialog({
           aria-modal="true"
           aria-labelledby="delete-project-title"
           aria-describedby="delete-project-description"
-          className="w-full max-w-xl overflow-hidden rounded-[32px] border border-white/65 bg-[linear-gradient(180deg,_rgba(255,255,255,0.98),_rgba(244,247,250,0.98))] shadow-[0_28px_90px_rgba(15,23,42,0.18)]"
+          className="w-full max-w-xl overflow-hidden rounded-[32px] border border-white/65 bg-[linear-gradient(180deg,_rgba(255,255,255,0.98),_rgba(244,247,250,0.98))] shadow-[0_28px_90px_rgba(15,23,42,0.18)] dark:border-[rgba(148,163,184,0.16)] dark:bg-[linear-gradient(180deg,_rgba(22,32,54,0.98),_rgba(13,18,35,0.98))] dark:shadow-[0_28px_90px_rgba(0,0,0,0.6)]"
         >
           <div className="theme-dark-panel px-6 py-6 text-white sm:px-7">
             <div className="flex items-start justify-between gap-4">
@@ -455,7 +455,7 @@ function DeleteProjectDialog({
                 type="button"
                 onClick={onConfirm}
                 disabled={isDeleting}
-                className="theme-status-danger inline-flex justify-center rounded-full px-5 py-3 text-sm font-semibold transition hover:border-rose-300 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
+                className="theme-status-danger inline-flex justify-center rounded-full px-5 py-3 text-sm font-semibold transition hover:border-rose-300 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-rose-500/30 dark:hover:bg-rose-500/15"
               >
                 {isDeleting ? 'Deleting...' : 'Delete project'}
               </button>

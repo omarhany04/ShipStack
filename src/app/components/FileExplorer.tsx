@@ -84,11 +84,11 @@ export default function FileExplorer({
           : 'glass-panel flex h-full flex-col overflow-hidden rounded-[30px] shadow-[0_22px_80px_rgba(15,23,42,0.08)]'
       }
     >
-      <div className="border-b border-slate-200 bg-white/70 px-4 py-4">
+      <div className="border-b border-slate-200 bg-white/70 px-4 py-4 dark:border-[rgba(148,163,184,0.1)] dark:bg-[rgba(10,14,26,0.5)]">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-            <p className="mt-1 text-xs text-slate-400">{description}</p>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">{title}</h3>
+            <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{description}</p>
           </div>
           <span className="theme-chip-muted rounded-full px-3 py-1 text-[11px] font-semibold">
             {files.length} files
@@ -101,13 +101,13 @@ export default function FileExplorer({
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Search by path or filename"
-            className="w-full border-none bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"
+            className="w-full border-none bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400 dark:text-slate-200 dark:placeholder:text-slate-500"
           />
         </div>
       </div>
 
       <div className="grid min-h-0 flex-1 gap-0 lg:grid-cols-[0.95fr_1.05fr]">
-        <div className="min-h-0 overflow-y-auto border-b border-slate-200 px-2 py-3 lg:border-b-0 lg:border-r">
+        <div className="min-h-0 overflow-y-auto border-b border-slate-200 px-2 py-3 lg:border-b-0 lg:border-r dark:border-[rgba(148,163,184,0.1)]">
           {filteredFiles ? (
             <div className="space-y-1">
               {filteredFiles.map((file) => (
@@ -262,10 +262,10 @@ function TreeView({
             <button
               type="button"
               onClick={() => onToggleDir(child.path)}
-              className="flex w-full items-center gap-2 rounded-2xl px-2 py-2 text-left text-xs font-medium text-slate-700 transition hover:bg-white/80"
+              className="flex w-full items-center gap-2 rounded-2xl px-2 py-2 text-left text-xs font-medium text-slate-700 transition hover:bg-white/80 dark:text-slate-300 dark:hover:bg-slate-800/60"
               style={{ paddingLeft: `${depth * 16 + 10}px` }}
             >
-              <span className="w-4 text-slate-400">{isExpanded ? '▾' : '▸'}</span>
+              <span className="w-4 text-slate-400 dark:text-slate-500">{isExpanded ? '▾' : '▸'}</span>
               <span className="inline-flex h-6 w-6 items-center justify-center rounded-xl bg-[rgba(83,119,153,0.1)] text-[10px] font-semibold text-[color:var(--brand-secondary-strong)]">
                 DIR
               </span>
@@ -309,8 +309,8 @@ function FileRow({
       onClick={onSelect}
       className={`flex w-full items-center gap-2 rounded-2xl px-2 py-2 text-left text-xs transition ${
         selected
-          ? 'bg-[rgba(83,119,153,0.14)] text-[color:var(--brand-secondary-strong)]'
-          : 'text-slate-600 hover:bg-white'
+          ? 'bg-[rgba(83,119,153,0.14)] text-[color:var(--brand-secondary-strong)] dark:bg-[rgba(90,165,255,0.14)]'
+          : 'text-slate-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-800/60'
       }`}
       style={{ paddingLeft: `${indentLevel * 16 + 10}px` }}
     >
@@ -318,13 +318,13 @@ function FileRow({
         className={`inline-flex h-6 w-9 items-center justify-center rounded-xl text-[10px] font-semibold ${
           selected
             ? 'bg-white text-[color:var(--brand-secondary-strong)]'
-            : 'bg-slate-100 text-slate-500'
+            : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
         }`}
       >
         {FILE_ICONS[extension] ?? 'FILE'}
       </span>
       <span className="flex-1 truncate">{fileName}</span>
-      <span className="text-[10px] text-slate-400">{formatSize(file.content)}</span>
+      <span className="text-[10px] text-slate-400 dark:text-slate-500">{formatSize(file.content)}</span>
     </button>
   );
 }

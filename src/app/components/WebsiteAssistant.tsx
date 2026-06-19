@@ -259,7 +259,7 @@ export default function WebsiteAssistant() {
   return (
     <div className="pointer-events-none fixed bottom-5 right-5 z-[85]">
       {isOpen ? (
-        <section className="pointer-events-auto flex h-[min(600px,calc(100vh-2.5rem))] w-[min(400px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[30px] border border-slate-200 bg-white shadow-[0_30px_120px_rgba(15,23,42,0.22)]">
+        <section className="pointer-events-auto flex h-[min(600px,calc(100vh-2.5rem))] w-[min(400px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[30px] border border-slate-200 bg-white shadow-[0_30px_120px_rgba(15,23,42,0.22)] dark:border-[rgba(148,163,184,0.14)] dark:bg-[rgba(10,14,26,0.9)]">
           <div className="border-b border-slate-200 bg-[radial-gradient(circle_at_top_left,_rgba(249,115,22,0.18),_transparent_40%),linear-gradient(180deg,_rgba(15,23,42,0.98),_rgba(30,41,59,0.98))] px-5 py-4 text-white">
             <div className="flex items-center justify-between gap-4">
               <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.08] px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.24em] text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
@@ -289,7 +289,7 @@ export default function WebsiteAssistant() {
             </div>
           </div>
 
-          <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto bg-slate-50 px-4 py-4">
+          <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto bg-slate-50 px-4 py-4 dark:bg-[rgba(7,11,20,0.95)]">
             {messages.map((message) => {
               const isLatestAssistant = message.id === latestAssistantMessageId;
 
@@ -303,7 +303,7 @@ export default function WebsiteAssistant() {
                       className={`rounded-[22px] px-4 py-3 text-sm leading-7 shadow-sm ${
                         message.role === 'user'
                           ? 'bg-slate-950 text-white'
-                          : 'border border-slate-200 bg-white text-slate-700'
+                          : 'border border-slate-200 bg-white text-slate-700 dark:border-[rgba(148,163,184,0.14)] dark:bg-[rgba(15,23,42,0.6)] dark:text-slate-200'
                       }`}
                     >
                       <p className="whitespace-pre-wrap">
@@ -330,7 +330,7 @@ export default function WebsiteAssistant() {
                             type="button"
                             onClick={() => void submitMessage(suggestion)}
                             disabled={isSubmitting || Boolean(typingJob)}
-                            className="rounded-full border border-slate-200 bg-slate-100/90 px-3 py-2 text-xs font-medium text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-300/90 hover:text-slate-900 disabled:opacity-50"
+                            className="rounded-full border border-slate-200 bg-slate-100/90 px-3 py-2 text-xs font-medium text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-300/90 hover:text-slate-900 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-700/80 dark:hover:text-slate-100"
                           >
                             {suggestion}
                           </button>
@@ -344,7 +344,7 @@ export default function WebsiteAssistant() {
 
             {isSubmitting ? (
               <div className="flex justify-start">
-                <div className="rounded-[22px] border border-slate-200 bg-white px-4 py-3 shadow-sm">
+                <div className="rounded-[22px] border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-[rgba(148,163,184,0.14)] dark:bg-[rgba(15,23,42,0.6)]">
                   <div className="flex items-center gap-1.5">
                     <TypingDot delay="0ms" />
                     <TypingDot delay="120ms" />
@@ -355,13 +355,13 @@ export default function WebsiteAssistant() {
             ) : null}
           </div>
 
-          <div className="border-t border-slate-200 bg-white px-4 py-4">
+          <div className="border-t border-slate-200 bg-white px-4 py-4 dark:border-[rgba(148,163,184,0.1)] dark:bg-[rgba(10,14,26,0.95)]">
             {typingJob ? (
               <div className="mb-3 flex justify-end">
                 <button
                   type="button"
                   onClick={skipTyping}
-                  className="rounded-full border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700 transition hover:bg-orange-100"
+                  className="rounded-full border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700 transition hover:bg-orange-100 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-400 dark:hover:bg-orange-500/20"
                 >
                   Skip typing
                 </button>
@@ -381,12 +381,12 @@ export default function WebsiteAssistant() {
                 onChange={(event) => setInput(event.target.value)}
                 placeholder="Ask about generation, previews, blueprints, projects..."
                 disabled={isSubmitting || Boolean(typingJob)}
-                className="h-12 flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-orange-300 focus:bg-white"
+                className="h-12 flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-orange-300 focus:bg-white dark:border-slate-700 dark:bg-[rgba(15,23,42,0.6)] dark:text-slate-200 dark:placeholder:text-slate-500 dark:focus:border-orange-500/50 dark:focus:bg-[rgba(15,23,42,0.8)]"
               />
               <button
                 type="submit"
                 disabled={!input.trim() || isSubmitting || Boolean(typingJob)}
-                className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-950 text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+                className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-950 text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 dark:disabled:bg-slate-800"
                 aria-label="Send message"
               >
                 <SendIcon />
@@ -454,7 +454,7 @@ function RefreshIcon() {
 function TypingDot({ delay }: { delay: string }) {
   return (
     <span
-      className="h-2 w-2 rounded-full bg-slate-300 animate-pulse"
+      className="h-2 w-2 rounded-full bg-slate-300 animate-pulse dark:bg-slate-600"
       style={{ animationDelay: delay }}
     />
   );

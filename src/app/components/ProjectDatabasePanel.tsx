@@ -249,7 +249,7 @@ export default function ProjectDatabasePanel({
         </span>
         <span className="flex flex-col items-start leading-tight">
           <span>Project database</span>
-          <span className="text-xs font-medium text-slate-400">
+          <span className="text-xs font-medium text-slate-400 dark:text-slate-500">
             {tables.length > 0 ? `${tables.length} tables mapped` : 'Inspect generated schema'}
           </span>
         </span>
@@ -269,7 +269,7 @@ export default function ProjectDatabasePanel({
             role="dialog"
             aria-modal="true"
             aria-label={`${projectName} project database`}
-            className="absolute inset-y-0 right-0 flex h-full w-full max-w-[1180px] flex-col border-l border-[rgba(188,199,214,0.8)] bg-[linear-gradient(180deg,_rgba(255,255,255,0.97),_rgba(245,248,252,0.95))] shadow-[-24px_0_80px_rgba(15,23,42,0.16)]"
+            className="absolute inset-y-0 right-0 flex h-full w-full max-w-[1180px] flex-col border-l border-[rgba(188,199,214,0.8)] bg-[linear-gradient(180deg,_rgba(255,255,255,0.97),_rgba(245,248,252,0.95))] shadow-[-24px_0_80px_rgba(15,23,42,0.16)] dark:border-[rgba(148,163,184,0.14)] dark:bg-[linear-gradient(180deg,_rgba(11,17,32,0.98),_rgba(9,13,23,0.98))]"
           >
             <div className="theme-dark-panel border-b border-slate-200 px-6 py-6 text-white sm:px-8">
               <div className="flex items-start justify-between gap-4">
@@ -357,12 +357,12 @@ export default function ProjectDatabasePanel({
                             {tables.map((table) => (
                               <div
                                 key={table.name}
-                                className="rounded-[24px] border border-slate-200 bg-white px-4 py-4 shadow-[0_12px_30px_rgba(15,23,42,0.04)]"
+                                className="rounded-[24px] border border-slate-200 bg-white px-4 py-4 shadow-[0_12px_30px_rgba(15,23,42,0.04)] dark:border-[rgba(148,163,184,0.14)] dark:bg-[rgba(15,23,42,0.5)]"
                               >
                                 <div className="flex items-center justify-between gap-3">
                                   <div>
-                                    <p className="text-base font-semibold text-slate-950">{table.name}</p>
-                                    <p className="mt-1 text-xs text-slate-400">
+                                    <p className="text-base font-semibold text-slate-950 dark:text-slate-50">{table.name}</p>
+                                    <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
                                       {countRelations(table.fields)} relations · {table.fields.length} fields
                                     </p>
                                   </div>
@@ -399,14 +399,14 @@ export default function ProjectDatabasePanel({
                               {relationshipPairs.map((pair) => (
                                 <div
                                   key={pair}
-                                  className="rounded-[20px] border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700"
+                                  className="rounded-[20px] border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 dark:border-[rgba(148,163,184,0.14)] dark:bg-[rgba(15,23,42,0.5)] dark:text-slate-300"
                                 >
                                   {pair}
                                 </div>
                               ))}
                             </div>
                           ) : (
-                            <p className="text-sm leading-7 text-slate-500">
+                            <p className="text-sm leading-7 text-slate-500 dark:text-slate-400">
                               The current schema looks mostly flat. If you expected connected data,
                               consider adding relations from the blueprint editor and regenerating.
                             </p>
@@ -428,7 +428,7 @@ export default function ProjectDatabasePanel({
                               ))}
                             </div>
                           ) : (
-                            <p className="text-sm leading-7 text-slate-500">
+                            <p className="text-sm leading-7 text-slate-500 dark:text-slate-400">
                               No blueprint endpoints were attached to this project snapshot.
                             </p>
                           )}
@@ -449,28 +449,28 @@ export default function ProjectDatabasePanel({
                   </div>
                 ) : (
                   <div className="grid h-full min-h-0 grid-rows-[auto_1fr] overflow-hidden xl:grid-cols-[320px_1fr] xl:grid-rows-1">
-                    <div className="flex min-h-0 flex-col border-b border-slate-200 bg-white px-6 py-5 xl:border-b-0 xl:border-r xl:px-5">
+                    <div className="flex min-h-0 flex-col border-b border-slate-200 bg-white px-6 py-5 xl:border-b-0 xl:border-r xl:px-5 dark:border-[rgba(148,163,184,0.1)] dark:bg-[rgba(10,14,26,0.5)]">
                       <div className="flex items-center justify-between gap-3">
                         <div>
-                          <p className="text-sm font-semibold text-slate-950">Tables</p>
-                          <p className="mt-1 text-xs text-slate-400">
+                          <p className="text-sm font-semibold text-slate-950 dark:text-slate-50">Tables</p>
+                          <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
                             Search by model, field, type, or relation
                           </p>
                         </div>
-                        <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-500">
+                        <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                           {visibleTables.length}/{tables.length}
                         </span>
                       </div>
 
                       <label className="mt-4 block">
                         <span className="sr-only">Search tables</span>
-                        <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+                        <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-700/60 dark:bg-[rgba(15,23,42,0.5)]">
                           <SearchGlyph />
                           <input
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
                             placeholder="Search tables or fields"
-                            className="w-full border-none bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"
+                            className="w-full border-none bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400 dark:text-slate-200 dark:placeholder:text-slate-500"
                           />
                         </div>
                       </label>
@@ -485,13 +485,13 @@ export default function ProjectDatabasePanel({
                               className={`w-full rounded-[22px] border px-4 py-4 text-left transition ${
                                 selectedTable?.name === table.name
                                   ? 'theme-row-active'
-                                  : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                                  : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700/60 dark:bg-[rgba(15,23,42,0.3)] dark:hover:border-slate-600 dark:hover:bg-[rgba(15,23,42,0.6)]'
                               }`}
                             >
                               <div className="flex items-center justify-between gap-3">
                                 <div>
-                                  <p className="text-sm font-semibold text-slate-950">{table.name}</p>
-                                  <p className="mt-1 text-xs text-slate-400">
+                                  <p className="text-sm font-semibold text-slate-950 dark:text-slate-50">{table.name}</p>
+                                  <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
                                     {table.fields.length} fields · {countRelations(table.fields)} relations
                                   </p>
                                 </div>
@@ -500,8 +500,8 @@ export default function ProjectDatabasePanel({
                             </button>
                           ))
                         ) : (
-                          <div className="rounded-[22px] border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
-                            No matching tables for “{search.trim()}”.
+                          <div className="rounded-[22px] border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-[rgba(15,23,42,0.3)] dark:text-slate-400">
+                            No matching tables for &ldquo;{search.trim()}&rdquo;.
                           </div>
                         )}
                       </div>
@@ -510,15 +510,15 @@ export default function ProjectDatabasePanel({
                     <div className="min-h-0 overflow-y-auto px-6 py-6 sm:px-8">
                       {selectedTable ? (
                         <div className="space-y-6">
-                          <div className="rounded-[30px] border border-slate-200 bg-white px-5 py-5 shadow-[0_16px_40px_rgba(15,23,42,0.05)]">
+                          <div className="rounded-[30px] border border-slate-200 bg-white px-5 py-5 shadow-[0_16px_40px_rgba(15,23,42,0.05)] dark:border-[rgba(148,163,184,0.14)] dark:bg-[rgba(15,23,42,0.5)]">
                             <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                               <div>
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <h3 className="text-2xl font-bold text-slate-950">{selectedTable.name}</h3>
+                                  <h3 className="text-2xl font-bold text-slate-950 dark:text-slate-50">{selectedTable.name}</h3>
                                   <SourcePill source={selectedTable.source} />
                                   <InfoBadge>{selectedTable.fields.length} columns</InfoBadge>
                                 </div>
-                                <p className="mt-3 text-sm leading-7 text-slate-600">
+                                <p className="mt-3 text-sm leading-7 text-slate-600 dark:text-slate-300">
                                   {connectedEndpoints.length > 0
                                     ? `${connectedEndpoints.length} generated endpoint${connectedEndpoints.length === 1 ? '' : 's'} appear to reference this model.`
                                     : 'No explicit blueprint endpoint was matched to this model, but the schema can still be used by the generated app.'}
@@ -552,18 +552,18 @@ export default function ProjectDatabasePanel({
                             ) : null}
                           </div>
 
-                          <section className="overflow-hidden rounded-[30px] border border-slate-200 bg-white shadow-[0_16px_40px_rgba(15,23,42,0.05)]">
-                            <div className="border-b border-slate-200 px-5 py-4">
-                              <p className="text-sm font-semibold text-slate-950">Fields and constraints</p>
-                              <p className="mt-1 text-xs text-slate-400">
+                          <section className="overflow-hidden rounded-[30px] border border-slate-200 bg-white shadow-[0_16px_40px_rgba(15,23,42,0.05)] dark:border-[rgba(148,163,184,0.14)] dark:bg-[rgba(15,23,42,0.5)]">
+                            <div className="border-b border-slate-200 px-5 py-4 dark:border-[rgba(148,163,184,0.1)]">
+                              <p className="text-sm font-semibold text-slate-950 dark:text-slate-50">Fields and constraints</p>
+                              <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
                                 Type, optionality, relations, and Prisma modifiers
                               </p>
                             </div>
 
                             <div className="overflow-x-auto">
-                              <table className="min-w-full divide-y divide-slate-200">
-                                <thead className="bg-slate-50">
-                                  <tr className="text-left text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                              <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
+                                <thead className="bg-slate-50 dark:bg-[rgba(10,14,26,0.5)]">
+                                  <tr className="text-left text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
                                     <th className="px-5 py-3">Field</th>
                                     <th className="px-5 py-3">Type</th>
                                     <th className="px-5 py-3">Required</th>
@@ -571,14 +571,14 @@ export default function ProjectDatabasePanel({
                                     <th className="px-5 py-3">Modifiers</th>
                                   </tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-100">
+                                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
                                   {selectedTable.fields.map((field) => (
                                     <tr
                                       key={`${selectedTable.name}-${field.name}`}
-                                      className="align-top transition hover:bg-slate-50/70"
+                                      className="align-top transition hover:bg-slate-50/70 dark:hover:bg-[rgba(15,23,42,0.5)]"
                                     >
                                       <td className="px-5 py-4">
-                                        <p className="text-sm font-semibold text-slate-950">{field.name}</p>
+                                        <p className="text-sm font-semibold text-slate-950 dark:text-slate-50">{field.name}</p>
                                       </td>
                                       <td className="px-5 py-4">
                                         <FieldTypePill>{field.type}{field.isList ? '[]' : ''}</FieldTypePill>
@@ -592,7 +592,7 @@ export default function ProjectDatabasePanel({
                                         {field.isRelation && field.relation ? (
                                           <SmallPill tone="accent">Relates to {field.relation}</SmallPill>
                                         ) : (
-                                          <span className="text-sm text-slate-400">—</span>
+                                          <span className="text-sm text-slate-400 dark:text-slate-500">—</span>
                                         )}
                                       </td>
                                       <td className="px-5 py-4">
@@ -607,7 +607,7 @@ export default function ProjectDatabasePanel({
                                             ))}
                                           </div>
                                         ) : (
-                                          <span className="text-sm text-slate-400">None</span>
+                                          <span className="text-sm text-slate-400 dark:text-slate-500">None</span>
                                         )}
                                       </td>
                                     </tr>
@@ -634,7 +634,7 @@ export default function ProjectDatabasePanel({
                                   ))}
                                 </div>
                               ) : (
-                                <p className="text-sm leading-7 text-slate-500">
+                                <p className="text-sm leading-7 text-slate-500 dark:text-slate-400">
                                   No explicit endpoint mapping was found for this entity.
                                 </p>
                               )}
@@ -646,7 +646,7 @@ export default function ProjectDatabasePanel({
                               description="A quick practical read of what this table is doing in the generated app."
                               compact
                             >
-                              <ul className="space-y-3 text-sm leading-7 text-slate-600">
+                              <ul className="space-y-3 text-sm leading-7 text-slate-600 dark:text-slate-300">
                                 <li>
                                   {selectedTable.fields.filter((field) => field.required).length} required fields
                                   suggest the minimum data needed for each record.
@@ -979,8 +979,8 @@ function SurfaceCard({
       }`}
     >
       <p className="theme-eyebrow text-[11px] font-semibold uppercase tracking-[0.18em]">{eyebrow}</p>
-      <h3 className="mt-3 text-xl font-bold text-slate-950">{title}</h3>
-      <p className="mt-2 text-sm leading-7 text-slate-600">{description}</p>
+      <h3 className="mt-3 text-xl font-bold text-slate-950 dark:text-slate-50">{title}</h3>
+      <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">{description}</p>
       <div className="mt-5">{children}</div>
     </section>
   );
@@ -989,8 +989,8 @@ function SurfaceCard({
 function MetricTile({ label, value }: { label: string; value: string }) {
   return (
     <div className="theme-card-muted rounded-[22px] px-4 py-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">{label}</p>
-      <p className="mt-2 text-base font-semibold text-slate-950">{value}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">{label}</p>
+      <p className="mt-2 text-base font-semibold text-slate-950 dark:text-slate-50">{value}</p>
     </div>
   );
 }
@@ -1028,8 +1028,8 @@ function InfoBadge({ children }: { children: React.ReactNode }) {
 function CompactMetric({ label, value }: { label: string; value: string }) {
   return (
     <div className="theme-card-muted rounded-[20px] px-3 py-3 text-center">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">{label}</p>
-      <p className="mt-1 text-lg font-bold text-slate-950">{value}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">{label}</p>
+      <p className="mt-1 text-lg font-bold text-slate-950 dark:text-slate-50">{value}</p>
     </div>
   );
 }
@@ -1039,12 +1039,12 @@ function EndpointRow({ endpoint }: { endpoint: SchemaEndpoint }) {
     <div className="theme-card rounded-[20px] px-4 py-4">
       <div className="flex flex-wrap items-center gap-2">
         <HttpMethodPill method={endpoint.method} />
-        <p className="text-sm font-semibold text-slate-950">{endpoint.path}</p>
+        <p className="text-sm font-semibold text-slate-950 dark:text-slate-50">{endpoint.path}</p>
       </div>
-      <p className="mt-2 text-sm leading-7 text-slate-600">{endpoint.description}</p>
+      <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">{endpoint.description}</p>
       {endpoint.relatedModel ? (
-        <p className="mt-2 text-xs font-medium text-slate-400">
-          Related model: <span className="text-slate-500">{endpoint.relatedModel}</span>
+        <p className="mt-2 text-xs font-medium text-slate-400 dark:text-slate-500">
+          Related model: <span className="text-slate-500 dark:text-slate-400">{endpoint.relatedModel}</span>
         </p>
       ) : null}
     </div>
@@ -1096,7 +1096,7 @@ function SmallPill({
 }) {
   const toneClass =
     tone === 'dark'
-      ? 'bg-slate-950 text-white'
+      ? 'bg-slate-950 text-white dark:bg-slate-100 dark:text-slate-900'
       : tone === 'accent'
         ? 'theme-status-accent'
         : 'theme-status-default';
@@ -1120,8 +1120,8 @@ function EmptyState({
       <div className="theme-icon-badge mx-auto inline-flex h-14 w-14 items-center justify-center rounded-[20px]">
         <DatabaseGlyph />
       </div>
-      <p className="mt-5 text-lg font-semibold text-slate-950">{title}</p>
-      <p className="mx-auto mt-3 max-w-2xl text-sm leading-7 text-slate-500">{description}</p>
+      <p className="mt-5 text-lg font-semibold text-slate-950 dark:text-slate-50">{title}</p>
+      <p className="mx-auto mt-3 max-w-2xl text-sm leading-7 text-slate-500 dark:text-slate-400">{description}</p>
     </div>
   );
 }
@@ -1153,7 +1153,7 @@ function CloseGlyph() {
 
 function SearchGlyph() {
   return (
-    <svg className="h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
+    <svg className="h-4 w-4 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" strokeWidth="1.8" stroke="currentColor">
       <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.35-4.35m1.85-5.15a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z" />
     </svg>
   );

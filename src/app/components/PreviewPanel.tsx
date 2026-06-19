@@ -45,12 +45,12 @@ export default function PreviewPanel({
 
   return (
     <div className="glass-panel flex h-full flex-col overflow-hidden rounded-[30px] shadow-[0_24px_80px_rgba(15,23,42,0.08)]">
-      <div className="border-b border-slate-200 bg-[rgba(255,255,255,0.78)] px-4 py-4">
+      <div className="border-b border-slate-200 bg-[rgba(255,255,255,0.78)] px-4 py-4 dark:border-[rgba(148,163,184,0.1)] dark:bg-[rgba(10,14,26,0.6)]">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">Project Workspace</h3>
-              <p className="mt-1 text-xs text-slate-400">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">Project Workspace</h3>
+              <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
                 Switch between live preview, source code, and runtime logs in one shared workspace.
               </p>
             </div>
@@ -123,7 +123,7 @@ export default function PreviewPanel({
         {activeTab === 'preview' ? (
           url ? (
             <div
-              className={`flex h-full w-full overflow-auto bg-[radial-gradient(circle_at_top,_rgba(185,130,77,0.1),_transparent_34%),radial-gradient(circle_at_right,_rgba(83,119,153,0.1),_transparent_30%),linear-gradient(180deg,_rgba(255,255,255,0.92),_rgba(241,245,249,0.82))] p-4 ${
+              className={`flex h-full w-full overflow-auto bg-[radial-gradient(circle_at_top,_rgba(185,130,77,0.1),_transparent_34%),radial-gradient(circle_at_right,_rgba(83,119,153,0.1),_transparent_30%),linear-gradient(180deg,_rgba(255,255,255,0.92),_rgba(241,245,249,0.82))] p-4 dark:bg-[radial-gradient(circle_at_top,_rgba(251,146,60,0.08),_transparent_34%),radial-gradient(circle_at_right,_rgba(90,165,255,0.08),_transparent_30%),linear-gradient(180deg,_rgba(10,14,26,0.8),_rgba(9,13,23,0.9))] ${
                 viewMode === 'mobile' ? 'items-center justify-center' : ''
               }`}
             >
@@ -146,15 +146,15 @@ export default function PreviewPanel({
               )}
             </div>
           ) : (
-            <div className="flex h-full items-center justify-center bg-[rgba(244,247,250,0.92)] px-6 text-center">
+            <div className="flex h-full items-center justify-center bg-[rgba(244,247,250,0.92)] px-6 text-center dark:bg-[rgba(10,14,26,0.5)]">
               <div className="max-w-md">
                 <div className="theme-icon-badge mx-auto inline-flex h-14 w-14 items-center justify-center rounded-[20px]">
                   <PreviewGlyph />
                 </div>
-                <p className="mt-5 text-lg font-semibold text-slate-800">
+                <p className="mt-5 text-lg font-semibold text-slate-800 dark:text-slate-50">
                   {isReady ? 'Preview unavailable' : 'Preparing live preview'}
                 </p>
-                <p className="mt-3 text-sm leading-7 text-slate-500">
+                <p className="mt-3 text-sm leading-7 text-slate-500 dark:text-slate-400">
                   {isReady
                     ? 'The preview sandbox could not start, but your generated files and download remain available.'
                     : 'The sandbox is booting, installing dependencies, and getting your generated app ready.'}
@@ -170,7 +170,7 @@ export default function PreviewPanel({
                     >
                       Fix website
                     </button>
-                    <p className="text-xs leading-6 text-slate-400">
+                    <p className="text-xs leading-6 text-slate-400 dark:text-slate-500">
                       Reproduce the issue in preview first when possible, then use this button to run another repair pass against the generated app.
                     </p>
                   </div>
@@ -180,7 +180,7 @@ export default function PreviewPanel({
           )
         ) : activeTab === 'code' ? (
           files.length > 0 ? (
-            <div className="h-full bg-[linear-gradient(180deg,_rgba(255,255,255,0.9),_rgba(248,250,252,0.96))] p-4">
+            <div className="h-full bg-[linear-gradient(180deg,_rgba(255,255,255,0.9),_rgba(248,250,252,0.96))] p-4 dark:bg-[rgba(10,14,26,0.5)]">
               <div className="theme-card h-full overflow-hidden rounded-[26px]">
                 <FileExplorer
                   files={files}
@@ -191,13 +191,13 @@ export default function PreviewPanel({
               </div>
             </div>
           ) : (
-            <div className="flex h-full items-center justify-center bg-[rgba(244,247,250,0.92)] px-6 text-center">
+            <div className="flex h-full items-center justify-center bg-[rgba(244,247,250,0.92)] px-6 text-center dark:bg-[rgba(10,14,26,0.5)]">
               <div className="max-w-md">
                 <div className="theme-icon-badge mx-auto inline-flex h-14 w-14 items-center justify-center rounded-[20px]">
                   <CodeGlyph />
                 </div>
-                <p className="mt-5 text-lg font-semibold text-slate-800">No code available yet</p>
-                <p className="mt-3 text-sm leading-7 text-slate-500">
+                <p className="mt-5 text-lg font-semibold text-slate-800 dark:text-slate-50">No code available yet</p>
+                <p className="mt-3 text-sm leading-7 text-slate-500 dark:text-slate-400">
                   Generate or reopen a project first, then use this tab to browse the full file tree and source code.
                 </p>
               </div>
@@ -235,7 +235,7 @@ function TabButton({
       type="button"
       onClick={onClick}
       className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
-        active ? 'bg-[color:var(--brand-ink)] text-white' : 'text-slate-500 hover:bg-slate-100'
+        active ? 'bg-[color:var(--brand-ink)] text-white' : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
       }`}
     >
       {children}
@@ -261,7 +261,7 @@ function DeviceButton({
       title={label}
       aria-label={label}
       className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
-        active ? 'bg-[color:var(--brand-ink)] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100'
+        active ? 'bg-[color:var(--brand-ink)] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
       }`}
     >
       {icon}

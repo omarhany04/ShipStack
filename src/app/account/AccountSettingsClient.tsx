@@ -165,10 +165,10 @@ export default function AccountSettingsClient({
           <p className="theme-eyebrow text-xs font-semibold uppercase tracking-[0.24em]">
             Account Settings
           </p>
-          <h1 className="mt-2 text-4xl font-bold tracking-tight text-slate-950">
+          <h1 className="mt-2 text-4xl font-bold tracking-tight text-slate-950 dark:text-slate-50">
             Manage your profile and sign-in options
           </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
+          <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600 dark:text-slate-300">
             Update your display photo, keep your profile details current, and manage password access for your workspace.
           </p>
         </div>
@@ -182,7 +182,7 @@ export default function AccountSettingsClient({
                 <img
                   src={avatarPreview}
                   alt={profile.name}
-                  className="h-28 w-28 rounded-full border border-slate-200 object-cover"
+                  className="h-28 w-28 rounded-full border border-slate-200 object-cover dark:border-slate-700"
                 />
               ) : (
                 <div className="theme-icon-badge flex h-28 w-28 items-center justify-center rounded-full text-3xl font-bold">
@@ -206,19 +206,19 @@ export default function AccountSettingsClient({
                     setRemoveAvatar(true);
                     setProfileMessage(null);
                   }}
-                  className="theme-status-danger rounded-full px-4 py-2 text-sm font-medium transition hover:bg-rose-100"
+                  className="theme-status-danger rounded-full px-4 py-2 text-sm font-medium transition hover:bg-rose-100 dark:hover:bg-rose-500/15"
                 >
                   Remove
                 </button>
               </div>
-              <p className="text-center text-xs text-slate-400">
+              <p className="text-center text-xs text-slate-400 dark:text-slate-500">
                 PNG, JPG, or WebP. Max 2 MB.
               </p>
             </div>
 
             <div className="flex-1 space-y-5">
               <div>
-                <label htmlFor="name" className="mb-2 block text-sm font-medium text-slate-700">
+                <label htmlFor="name" className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
                   Full name
                 </label>
                 <input
@@ -229,12 +229,12 @@ export default function AccountSettingsClient({
                     setProfile((current) => ({ ...current, name: event.target.value }));
                     setProfileMessage(null);
                   }}
-                  className="theme-input block w-full rounded-2xl px-4 py-3 text-sm placeholder:text-slate-400"
+                  className="theme-input block w-full rounded-2xl px-4 py-3 text-sm placeholder:text-slate-400 dark:placeholder:text-slate-500"
                 />
               </div>
 
               <div>
-                <label htmlFor="email" className="mb-2 block text-sm font-medium text-slate-700">
+                <label htmlFor="email" className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
                   Email address
                 </label>
                 <input
@@ -242,7 +242,7 @@ export default function AccountSettingsClient({
                   type="email"
                   value={profile.email}
                   disabled
-                  className="theme-card-muted block w-full rounded-2xl px-4 py-3 text-sm text-slate-500"
+                  className="theme-card-muted block w-full rounded-2xl px-4 py-3 text-sm text-slate-500 dark:text-slate-400"
                 />
               </div>
 
@@ -278,10 +278,10 @@ export default function AccountSettingsClient({
               <p className="theme-eyebrow text-xs font-semibold uppercase tracking-[0.24em]">
                 Security
               </p>
-              <h2 className="mt-2 text-2xl font-bold text-slate-950">
+              <h2 className="mt-2 text-2xl font-bold text-slate-950 dark:text-slate-50">
                 {profile.hasPassword ? 'Change your password' : 'Add a password'}
               </h2>
-              <p className="mt-2 text-sm leading-7 text-slate-600">
+              <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">
                 {profile.hasPassword
                   ? 'Keep your credential login secure with a strong password update.'
                   : 'You can add a password to your account even if you usually sign in with Google.'}
@@ -291,7 +291,7 @@ export default function AccountSettingsClient({
             <div className="space-y-4">
               {profile.hasPassword ? (
                 <div>
-                  <label htmlFor="currentPassword" className="mb-2 block text-sm font-medium text-slate-700">
+                  <label htmlFor="currentPassword" className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
                     Current password
                   </label>
                   <input
@@ -307,7 +307,7 @@ export default function AccountSettingsClient({
                 ) : null}
 
               <div>
-                <label htmlFor="newPassword" className="mb-2 block text-sm font-medium text-slate-700">
+                <label htmlFor="newPassword" className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
                   New password
                 </label>
                 <input
@@ -322,7 +322,7 @@ export default function AccountSettingsClient({
               </div>
 
               <div>
-                <label htmlFor="confirmPassword" className="mb-2 block text-sm font-medium text-slate-700">
+                <label htmlFor="confirmPassword" className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
                   Confirm new password
                 </label>
                 <input
@@ -342,14 +342,14 @@ export default function AccountSettingsClient({
                 <p
                   key={hint.label}
                   className={`flex items-center gap-2 text-xs ${
-                    hint.met ? 'text-[color:var(--brand-success)]' : 'text-slate-400'
+                    hint.met ? 'text-[color:var(--brand-success)]' : 'text-slate-400 dark:text-slate-500'
                   }`}
                 >
                   <span
                     className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[10px] ${
                       hint.met
-                        ? 'bg-[rgba(34,112,93,0.12)] text-[color:var(--brand-success)]'
-                        : 'border border-slate-300 text-transparent'
+                        ? 'bg-[rgba(34,112,93,0.12)] text-[color:var(--brand-success)] dark:bg-[rgba(74,222,128,0.12)]'
+                        : 'border border-slate-300 text-transparent dark:border-slate-700'
                     }`}
                   >
                     •
@@ -387,8 +387,8 @@ export default function AccountSettingsClient({
             <p className="theme-eyebrow text-xs font-semibold uppercase tracking-[0.24em]">
               Sign-in Options
             </p>
-            <h2 className="mt-2 text-2xl font-bold text-slate-950">Google account access</h2>
-            <p className="mt-2 text-sm leading-7 text-slate-600">
+            <h2 className="mt-2 text-2xl font-bold text-slate-950 dark:text-slate-50">Google account access</h2>
+            <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">
               {googleEnabled
                 ? 'Use Google for a faster sign-in path on this workspace.'
                 : 'Google sign-in is not configured yet. Add Google client credentials in your environment to enable it.'}

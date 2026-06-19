@@ -53,14 +53,14 @@ export default function BlueprintEditor({
           <p className="theme-eyebrow text-xs font-semibold uppercase tracking-[0.24em]">
             Smart Blueprint Editor
           </p>
-          <h3 className="mt-2 text-2xl font-bold text-slate-950">
+          <h3 className="mt-2 text-2xl font-bold text-slate-950 dark:text-slate-50">
             Edit the generated JSON without leaving the builder
           </h3>
-          <p className="mt-2 text-sm leading-7 text-slate-600">
+          <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">
             Manually update features, pages, and database schema, then regenerate the website from your edited blueprint.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2 text-xs text-slate-500">
+        <div className="flex flex-wrap gap-2 text-xs text-slate-500 dark:text-slate-400">
           <span className="theme-chip-muted rounded-full px-3 py-2">
             {draft.features.length} features
           </span>
@@ -103,9 +103,9 @@ export default function BlueprintEditor({
             </div>
           </section>
 
-          <section className="rounded-[26px] border border-slate-200 bg-white/80 p-4">
+          <section className="rounded-[26px] border border-slate-200 bg-white/80 p-4 dark:border-[rgba(148,163,184,0.14)] dark:bg-[rgba(15,23,42,0.5)]">
             <div className="flex items-center justify-between gap-3">
-              <h4 className="text-sm font-semibold text-slate-900">Features</h4>
+              <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Features</h4>
               <button
                 type="button"
                 onClick={() =>
@@ -161,7 +161,7 @@ export default function BlueprintEditor({
                           features: current.features.filter((_, featureIndex) => featureIndex !== index),
                         }))
                       }
-                      className="theme-status-danger mt-6 rounded-full px-4 py-2 text-xs font-medium transition hover:bg-rose-100"
+                      className="theme-status-danger mt-6 rounded-full px-4 py-2 text-xs font-medium transition hover:bg-rose-100 dark:hover:bg-rose-500/15"
                     >
                       Remove
                     </button>
@@ -186,7 +186,7 @@ export default function BlueprintEditor({
 
           <section className="theme-card-muted rounded-[26px] p-4">
             <div className="flex items-center justify-between gap-3">
-              <h4 className="text-sm font-semibold text-slate-900">Pages</h4>
+              <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Pages</h4>
               <button
                 type="button"
                 onClick={() =>
@@ -256,7 +256,7 @@ export default function BlueprintEditor({
                           pages: current.pages.filter((_, pageIndex) => pageIndex !== index),
                         }))
                       }
-                      className="theme-status-danger mt-6 rounded-full px-4 py-2 text-xs font-medium transition hover:bg-rose-100"
+                      className="theme-status-danger mt-6 rounded-full px-4 py-2 text-xs font-medium transition hover:bg-rose-100 dark:hover:bg-rose-500/15"
                     >
                       Remove
                     </button>
@@ -285,8 +285,8 @@ export default function BlueprintEditor({
           <section className="theme-card-muted rounded-[26px] p-4">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h4 className="text-sm font-semibold text-slate-900">Database Schema</h4>
-                <p className="mt-1 text-xs text-slate-500">
+                <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Database Schema</h4>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   Modify models and fields directly. Relation fields can target another model name.
                 </p>
               </div>
@@ -354,7 +354,7 @@ export default function BlueprintEditor({
                             dataModels: current.dataModels.filter((_, index) => index !== modelIndex),
                           }))
                         }
-                        className="theme-status-danger rounded-full px-3 py-2 text-xs font-medium transition hover:bg-rose-100"
+                        className="theme-status-danger rounded-full px-3 py-2 text-xs font-medium transition hover:bg-rose-100 dark:hover:bg-rose-500/15"
                       >
                         Remove model
                       </button>
@@ -406,7 +406,7 @@ export default function BlueprintEditor({
                                 fields: model.fields.filter((_, index) => index !== fieldIndex),
                               })
                             }
-                            className="theme-status-danger mt-6 rounded-full px-4 py-2 text-xs font-medium transition hover:bg-rose-100"
+                            className="theme-status-danger mt-6 rounded-full px-4 py-2 text-xs font-medium transition hover:bg-rose-100 dark:hover:bg-rose-500/15"
                           >
                             Remove
                           </button>
@@ -436,8 +436,8 @@ export default function BlueprintEditor({
         </div>
       </div>
 
-      <div className="mt-6 flex flex-col gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs text-slate-400">
+      <div className="mt-6 flex flex-col gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:items-center sm:justify-between dark:border-[rgba(148,163,184,0.1)]">
+        <p className="text-xs text-slate-400 dark:text-slate-500">
           Manual edits make the builder flexible and keep you in control of the generated architecture.
         </p>
         <div className="flex flex-wrap gap-2">
@@ -536,7 +536,7 @@ function Field({
 }) {
   return (
     <div>
-      <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+      <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
         {label}
       </label>
       <input
@@ -562,7 +562,7 @@ function TextAreaField({
 }) {
   return (
     <div>
-      <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+      <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
         {label}
       </label>
       <textarea
@@ -589,7 +589,7 @@ function SelectField({
 }) {
   return (
     <div>
-      <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+      <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
         {label}
       </label>
       <select
@@ -617,7 +617,7 @@ function ToggleField({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <label className="mt-6 flex items-center gap-3 text-sm text-slate-700">
+    <label className="mt-6 flex items-center gap-3 text-sm text-slate-700 dark:text-slate-300">
       <input
         type="checkbox"
         checked={checked}

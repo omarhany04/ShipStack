@@ -42,7 +42,7 @@ export default function UserMenu() {
   }, [isOpen, router]);
 
   if (isLoading) {
-    return <div className="h-11 w-11 animate-pulse rounded-full bg-slate-200" />;
+    return <div className="h-11 w-11 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800" />;
   }
 
   if (!user) {
@@ -64,8 +64,8 @@ export default function UserMenu() {
         className="theme-button-secondary inline-flex items-center gap-3 rounded-full px-3 py-2 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
       >
         <div className="hidden sm:block">
-          <p className="max-w-[140px] truncate text-sm font-semibold text-slate-900">{user.name}</p>
-          <p className="max-w-[140px] truncate text-xs text-slate-500">Workspace account</p>
+          <p className="max-w-[140px] truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{user.name}</p>
+          <p className="max-w-[140px] truncate text-xs text-slate-500 dark:text-slate-400">Workspace account</p>
         </div>
         {user.image ? (
           <img
@@ -88,7 +88,7 @@ export default function UserMenu() {
                 <img
                   src={user.image}
                   alt={user.name}
-                  className="h-12 w-12 rounded-full border border-white object-cover shadow-sm"
+                  className="h-12 w-12 rounded-full border border-white object-cover shadow-sm dark:border-slate-700"
                 />
               ) : (
                 <div className="theme-icon-badge inline-flex h-12 w-12 items-center justify-center rounded-full text-sm font-bold shadow-sm">
@@ -96,8 +96,8 @@ export default function UserMenu() {
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <p className="truncate text-base font-semibold text-slate-950">{user.name}</p>
-                <p className="truncate text-sm text-slate-500">{user.email}</p>
+                <p className="truncate text-base font-semibold text-slate-950 dark:text-slate-50">{user.name}</p>
+                <p className="truncate text-sm text-slate-500 dark:text-slate-400">{user.email}</p>
               </div>
             </div>
           </div>
@@ -159,14 +159,14 @@ function MenuButton({
       }}
       className={`flex w-full items-center gap-3 rounded-[22px] border px-4 py-3.5 text-left transition ${
         danger
-          ? 'theme-status-danger hover:border-rose-200 hover:bg-rose-50'
-          : 'theme-card text-slate-700 hover:border-[rgba(83,119,153,0.3)] hover:bg-[rgba(241,246,250,0.92)]'
+          ? 'theme-status-danger hover:border-rose-200 hover:bg-rose-50 dark:hover:border-rose-500/30 dark:hover:bg-rose-500/10'
+          : 'theme-card text-slate-700 hover:border-[rgba(83,119,153,0.3)] hover:bg-[rgba(241,246,250,0.92)] dark:text-slate-200 dark:hover:border-[rgba(90,165,255,0.3)] dark:hover:bg-[rgba(90,165,255,0.08)]'
       }`}
     >
       <span
         className={`inline-flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl border ${
           danger
-            ? 'border-rose-200 bg-white text-rose-500'
+            ? 'border-rose-200 bg-white text-rose-500 dark:border-rose-500/30 dark:bg-slate-900 dark:text-rose-400'
             : 'border-[rgba(83,119,153,0.14)] bg-[rgba(83,119,153,0.08)] text-[color:var(--brand-secondary-strong)]'
         }`}
       >
@@ -174,7 +174,7 @@ function MenuButton({
       </span>
       <span className="min-w-0">
         <span className="block text-sm font-semibold">{label}</span>
-        <span className={`mt-1 block text-xs ${danger ? 'text-rose-400' : 'text-slate-400'}`}>
+        <span className={`mt-1 block text-xs ${danger ? 'text-rose-400' : 'text-slate-400 dark:text-slate-500'}`}>
           {description}
         </span>
       </span>

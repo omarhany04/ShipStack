@@ -34,7 +34,7 @@ interface FieldErrors {
 export default function SignupPage() {
   const router = useRouter();
   const googleEnabled = process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === 'true';
-  const { isAuthenticated, isLoading: sessionLoading, signup, loginWithGoogle } = useAuth();
+  const { isAuthenticated, isLoading: sessionLoading, login, signup, loginWithGoogle } = useAuth();
   const [form, setForm] = useState<FormState>({
     name: '',
     email: '',
@@ -66,11 +66,11 @@ export default function SignupPage() {
     const score = passwordChecks.filter((check) => check.met).length;
 
     if (score <= 1) {
-      return { label: 'Weak', width: 'w-1/4', color: 'bg-rose-500', text: 'text-rose-600' };
+      return { label: 'Weak', width: 'w-1/4', color: 'bg-rose-500', text: 'text-rose-600 dark:text-rose-400' };
     }
 
     if (score === 2) {
-      return { label: 'Fair', width: 'w-2/4', color: 'bg-amber-500', text: 'text-amber-600' };
+      return { label: 'Fair', width: 'w-2/4', color: 'bg-amber-500', text: 'text-amber-600 dark:text-amber-400' };
     }
 
     if (score === 3) {
@@ -82,7 +82,7 @@ export default function SignupPage() {
       };
     }
 
-    return { label: 'Strong', width: 'w-full', color: 'bg-emerald-500', text: 'text-emerald-600' };
+    return { label: 'Strong', width: 'w-full', color: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400' };
   }, [passwordChecks]);
 
   function updateField(field: keyof FormState, value: string) {
@@ -161,7 +161,10 @@ export default function SignupPage() {
       return;
     }
 
-    router.push('/auth/login?registered=true');
+    const signedIn = await login(form.email.trim().toLowerCase(), form.password);
+    if (!signedIn.success) {
+      router.push('/auth/login?registered=true');
+    }
   }
 
   if (sessionLoading) {
@@ -181,8 +184,8 @@ export default function SignupPage() {
               S
             </span>
             <div>
-              <p className="text-lg font-bold text-slate-950">ShipStack</p>
-              <p className="text-sm text-slate-500">Create your account</p>
+              <p className="text-lg font-bold text-slate-950 dark:text-slate-50">ShipStack</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">Create your account</p>
             </div>
           </Link>
         </div>
@@ -199,7 +202,12 @@ export default function SignupPage() {
               <button
                 type="button"
                 onClick={() => {
-                  void loginWithGoogle();
+                  setServerError(null);
+                  setIsSubmitting(true);
+                  loginWithGoogle().catch(() => {
+                    setServerError('Could not start Google sign-in. Please try again.');
+                    setIsSubmitting(false);
+                  });
                 }}
                 disabled={isSubmitting}
                 className="theme-button-secondary inline-flex w-full items-center justify-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
@@ -209,10 +217,10 @@ export default function SignupPage() {
               </button>
               <div className="relative">
                 <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-200" />
+                  <div className="w-full border-t border-slate-200 dark:border-[rgba(148,163,184,0.16)]" />
                 </div>
                 <div className="relative flex justify-center">
-                  <span className="bg-[rgba(248,250,252,0.96)] px-4 text-xs uppercase tracking-[0.24em] text-slate-400">
+                  <span className="bg-[rgba(248,250,252,0.96)] px-4 text-xs uppercase tracking-[0.24em] text-slate-400 dark:bg-[rgba(15,23,42,0.92)] dark:text-slate-500">
                     Or create with email
                   </span>
                 </div>
@@ -246,11 +254,11 @@ export default function SignupPage() {
           />
 
           <div>
-            <label htmlFor="password" className="mb-2 block text-sm font-medium text-slate-700">
+            <label htmlFor="password" className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
               Password
             </label>
             <div className="relative">
-              <LockIcon className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" />
+              <LockIcon className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400 dark:text-slate-500" />
               <input
                 id="password"
                 type={showPassword ? 'text' : 'password'}
@@ -259,9 +267,9 @@ export default function SignupPage() {
                 autoComplete="new-password"
                 placeholder="Create a strong password"
                 disabled={isSubmitting}
-                className={`block w-full rounded-2xl px-11 py-3 text-sm placeholder:text-slate-400 focus:outline-none ${
+                className={`block w-full rounded-2xl px-11 py-3 text-sm placeholder:text-slate-400 focus:outline-none dark:placeholder:text-slate-500 ${
                   fieldErrors.password
-                    ? 'border-rose-300 bg-white focus:border-rose-400 focus:ring-4 focus:ring-rose-100'
+                    ? 'border-rose-300 bg-white focus:border-rose-400 focus:ring-4 focus:ring-rose-100 dark:border-rose-500/40 dark:bg-slate-900 dark:focus:ring-rose-500/20'
                     : 'theme-input'
                 }`}
               />
@@ -269,19 +277,19 @@ export default function SignupPage() {
                 type="button"
                 onClick={() => setShowPassword((current) => !current)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-slate-600"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
               >
                 {showPassword ? <EyeOffIcon className="h-[18px] w-[18px]" /> : <EyeIcon className="h-[18px] w-[18px]" />}
               </button>
             </div>
             {fieldErrors.password ? (
-              <p className="mt-2 text-xs text-rose-600">{fieldErrors.password}</p>
+              <p className="mt-2 text-xs text-rose-600 dark:text-rose-400">{fieldErrors.password}</p>
             ) : null}
 
             {form.password ? (
               <div className="theme-card-muted mt-4 rounded-2xl p-4">
                 <div className="flex items-center justify-between gap-4">
-                  <div className="h-2 flex-1 rounded-full bg-slate-200">
+                  <div className="h-2 flex-1 rounded-full bg-slate-200 dark:bg-slate-800">
                     <div className={`h-2 rounded-full ${passwordStrength.width} ${passwordStrength.color}`} />
                   </div>
                   <span className={`text-xs font-semibold ${passwordStrength.text}`}>
@@ -293,14 +301,14 @@ export default function SignupPage() {
                     <p
                       key={check.label}
                       className={`flex items-center gap-2 text-xs ${
-                        check.met ? 'text-emerald-700' : 'text-slate-400'
+                        check.met ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'
                       }`}
                     >
                       <span
                         className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[10px] ${
                           check.met
-                            ? 'bg-emerald-100 text-emerald-600'
-                            : 'border border-slate-300 text-transparent'
+                            ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
+                            : 'border border-slate-300 text-transparent dark:border-slate-700'
                         }`}
                       >
                         •
@@ -326,11 +334,11 @@ export default function SignupPage() {
             icon={<LockIcon className="h-[18px] w-[18px]" />}
           />
 
-          <label className="theme-card-muted flex items-start gap-3 rounded-2xl px-4 py-3 text-xs leading-6 text-slate-500">
+          <label className="theme-card-muted flex items-start gap-3 rounded-2xl px-4 py-3 text-xs leading-6 text-slate-500 dark:text-slate-400">
             <input
               type="checkbox"
               required
-              className="mt-1 h-4 w-4 rounded border-slate-300"
+              className="mt-1 h-4 w-4 rounded border-slate-300 dark:border-slate-600"
               style={{ accentColor: 'var(--brand-secondary)' }}
             />
             <span>
@@ -348,7 +356,7 @@ export default function SignupPage() {
           </button>
         </form>
 
-        <p className="mt-8 text-center text-sm text-slate-500">
+        <p className="mt-8 text-center text-sm text-slate-500 dark:text-slate-400">
           Already have an account?{' '}
           <Link href="/auth/login" className="theme-link font-semibold">
             Sign in
@@ -408,12 +416,12 @@ function Field({
 }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-2 block text-sm font-medium text-slate-700">
+      <label htmlFor={id} className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
         {label}
       </label>
       <div className="relative">
         {icon ? (
-          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
+          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500">
             {icon}
           </span>
         ) : null}
@@ -425,14 +433,14 @@ function Field({
           placeholder={placeholder}
           autoComplete={autoComplete}
           disabled={disabled}
-          className={`block w-full rounded-2xl py-3 text-sm placeholder:text-slate-400 focus:outline-none ${icon ? 'px-11' : 'px-4'} ${
+          className={`block w-full rounded-2xl py-3 text-sm placeholder:text-slate-400 focus:outline-none dark:placeholder:text-slate-500 ${icon ? 'px-11' : 'px-4'} ${
             error
-              ? 'border-rose-300 bg-white focus:border-rose-400 focus:ring-4 focus:ring-rose-100'
+              ? 'border-rose-300 bg-white focus:border-rose-400 focus:ring-4 focus:ring-rose-100 dark:border-rose-500/40 dark:bg-slate-900 dark:focus:ring-rose-500/20'
               : 'theme-input'
           }`}
         />
       </div>
-      {error ? <p className="mt-2 text-xs text-rose-600">{error}</p> : null}
+      {error ? <p className="mt-2 text-xs text-rose-600 dark:text-rose-400">{error}</p> : null}
     </div>
   );
 }

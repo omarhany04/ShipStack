@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
+import { getAuthErrorMessage, getSafeCallbackPath } from '@/lib/auth/auth-errors';
 import { useAuth } from '@/lib/auth/useAuth';
 import { BoltIcon, EyeIcon, EyeOffIcon, LockIcon, MailIcon, ShieldIcon, SparkleIcon, SpinnerIcon } from '../icons';
 
@@ -20,7 +21,8 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      router.replace('/');
+      const callbackUrl = new URLSearchParams(window.location.search).get('callbackUrl');
+      router.replace(getSafeCallbackPath(window.location.origin, callbackUrl));
     }
   }, [isAuthenticated, router]);
 
@@ -29,6 +31,11 @@ export default function LoginPage() {
       const params = new URLSearchParams(window.location.search);
       if (params.get('registered') === 'true') {
         setSuccessMessage('Account created successfully. Sign in to continue.');
+      }
+
+      const authError = params.get('error');
+      if (authError) {
+        setError(getAuthErrorMessage(authError) ?? null);
       }
     }
   }, []);
@@ -86,8 +93,8 @@ export default function LoginPage() {
               S
             </span>
             <div>
-              <p className="text-lg font-bold text-slate-950">ShipStack</p>
-              <p className="text-sm text-slate-500">Sign in to continue building</p>
+              <p className="text-lg font-bold text-slate-950 dark:text-slate-50">ShipStack</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">Sign in to continue building</p>
             </div>
           </Link>
         </div>
@@ -102,7 +109,12 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => {
-                void loginWithGoogle();
+                setError(null);
+                setIsSubmitting(true);
+                loginWithGoogle().catch(() => {
+                  setError(getAuthErrorMessage('OAuthSignin') ?? null);
+                  setIsSubmitting(false);
+                });
               }}
               disabled={isSubmitting}
               className="theme-button-secondary inline-flex w-full items-center justify-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
@@ -115,10 +127,10 @@ export default function LoginPage() {
           {googleEnabled ? (
             <div className="relative">
               <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-slate-200" />
+                <div className="w-full border-t border-slate-200 dark:border-[rgba(148,163,184,0.16)]" />
               </div>
               <div className="relative flex justify-center">
-                <span className="bg-[rgba(248,250,252,0.96)] px-4 text-xs uppercase tracking-[0.24em] text-slate-400">
+                <span className="bg-[rgba(248,250,252,0.96)] px-4 text-xs uppercase tracking-[0.24em] text-slate-400 dark:bg-[rgba(15,23,42,0.92)] dark:text-slate-500">
                   Or use email
                 </span>
               </div>
@@ -126,11 +138,11 @@ export default function LoginPage() {
           ) : null}
 
           <div>
-            <label htmlFor="email" className="mb-2 block text-sm font-medium text-slate-700">
+            <label htmlFor="email" className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
               Email address
             </label>
             <div className="relative">
-              <MailIcon className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" />
+              <MailIcon className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400 dark:text-slate-500" />
               <input
                 id="email"
                 type="email"
@@ -141,20 +153,20 @@ export default function LoginPage() {
                 autoFocus
                 required
                 disabled={isSubmitting}
-                className="theme-input block w-full rounded-2xl px-11 py-3 text-sm placeholder:text-slate-400 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-70"
+                className="theme-input block w-full rounded-2xl px-11 py-3 text-sm placeholder:text-slate-400 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-70 dark:placeholder:text-slate-500 dark:disabled:bg-slate-800/50"
               />
             </div>
           </div>
 
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <label htmlFor="password" className="text-sm font-medium text-slate-700">
+              <label htmlFor="password" className="text-sm font-medium text-slate-700 dark:text-slate-300">
                 Password
               </label>
-              <span className="text-xs font-medium text-slate-400">Password reset coming soon</span>
+              <span className="text-xs font-medium text-slate-400 dark:text-slate-500">Password reset coming soon</span>
             </div>
             <div className="relative">
-              <LockIcon className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" />
+              <LockIcon className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400 dark:text-slate-500" />
               <input
                 id="password"
                 type={showPassword ? 'text' : 'password'}
@@ -164,13 +176,13 @@ export default function LoginPage() {
                 autoComplete="current-password"
                 required
                 disabled={isSubmitting}
-                className="theme-input block w-full rounded-2xl px-11 py-3 text-sm placeholder:text-slate-400 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-70"
+                className="theme-input block w-full rounded-2xl px-11 py-3 text-sm placeholder:text-slate-400 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-70 dark:placeholder:text-slate-500 dark:disabled:bg-slate-800/50"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((current) => !current)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-slate-600"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 transition hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
               >
                 {showPassword ? <EyeOffIcon className="h-[18px] w-[18px]" /> : <EyeIcon className="h-[18px] w-[18px]" />}
               </button>
@@ -189,10 +201,10 @@ export default function LoginPage() {
 
         <div className="relative my-8">
           <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-slate-200" />
+            <div className="w-full border-t border-slate-200 dark:border-[rgba(148,163,184,0.16)]" />
           </div>
           <div className="relative flex justify-center">
-            <span className="bg-[rgba(248,250,252,0.96)] px-4 text-xs uppercase tracking-[0.24em] text-slate-400">
+            <span className="bg-[rgba(248,250,252,0.96)] px-4 text-xs uppercase tracking-[0.24em] text-slate-400 dark:bg-[rgba(15,23,42,0.92)] dark:text-slate-500">
               New here
             </span>
           </div>

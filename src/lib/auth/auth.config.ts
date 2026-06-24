@@ -2,6 +2,7 @@ import type { NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import GoogleProvider from 'next-auth/providers/google';
 import prisma from '@/lib/prisma';
+import { SAFE_CREDENTIAL_ERRORS } from './auth-errors';
 import { buildAvatarImageUrl } from './avatar';
 import { verifyPassword } from './password';
 
@@ -113,40 +114,52 @@ export const authOptions: NextAuthOptions = {
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) {
-          throw new Error('Email and password are required.');
+          throw new Error(SAFE_CREDENTIAL_ERRORS.missing);
         }
 
         const email = credentials.email.trim().toLowerCase();
-        const user = await prisma.user.findUnique({
-          where: { email },
-          select: {
-            id: true,
-            email: true,
-            name: true,
-            passwordHash: true,
-            isActive: true,
-            role: true,
-            avatarUrl: true,
-          },
-        });
+        const user = await prisma.user
+          .findUnique({
+            where: { email },
+            select: {
+              id: true,
+              email: true,
+              name: true,
+              passwordHash: true,
+              isActive: true,
+              role: true,
+              avatarUrl: true,
+            },
+          })
+          .catch((error) => {
+            console.error('[Auth] Credentials lookup failed:', error);
+            throw new Error(SAFE_CREDENTIAL_ERRORS.unavailable);
+          });
 
-        if (!user?.email || !user.passwordHash) {
-          throw new Error('Invalid email or password.');
+        if (!user?.email) {
+          throw new Error(SAFE_CREDENTIAL_ERRORS.invalid);
+        }
+
+        if (!user.passwordHash) {
+          throw new Error(SAFE_CREDENTIAL_ERRORS.googleOnly);
         }
 
         if (!user.isActive) {
-          throw new Error('This account has been deactivated.');
+          throw new Error(SAFE_CREDENTIAL_ERRORS.inactive);
         }
 
         const isValid = await verifyPassword(credentials.password, user.passwordHash);
         if (!isValid) {
-          throw new Error('Invalid email or password.');
+          throw new Error(SAFE_CREDENTIAL_ERRORS.invalid);
         }
 
-        await prisma.user.update({
-          where: { id: user.id },
-          data: { lastLoginAt: new Date() },
-        });
+        // A failed timestamp write must not block a valid sign-in.
+        await prisma.user
+          .update({
+            where: { id: user.id },
+            data: { lastLoginAt: new Date() },
+          })
+          .catch((error) => console.error('[Auth] Failed to update lastLoginAt:', error));
 
         return {
           id: user.id,
@@ -160,9 +173,13 @@ export const authOptions: NextAuthOptions = {
     ...(googleProvider ? [googleProvider] : []),
   ],
   callbacks: {
-    async signIn({ user, account }) {
+    async signIn({ user, account, profile }) {
       if (account?.provider !== 'google') {
         return true;
+      }
+
+      if ((profile as { email_verified?: boolean } | undefined)?.email_verified === false) {
+        return false;
       }
 
       const dbUser = await upsertGoogleUser({

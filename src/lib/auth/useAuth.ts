@@ -3,6 +3,7 @@
 import { useCallback } from 'react';
 import { signIn, signOut, useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
+import { getAuthErrorMessage, getSafeCallbackPath } from './auth-errors';
 
 export interface AuthUser {
   id: string;
@@ -12,16 +13,9 @@ export interface AuthUser {
   role: string;
 }
 
-function normalizeAuthError(error?: string | null) {
-  if (!error) {
-    return undefined;
-  }
-
-  if (error === 'CredentialsSignin' || error === 'CallbackRouteError') {
-    return 'Invalid email or password.';
-  }
-
-  return error;
+function getCallbackPath() {
+  const callbackUrl = new URLSearchParams(window.location.search).get('callbackUrl');
+  return getSafeCallbackPath(window.location.origin, callbackUrl);
 }
 
 export function useAuth() {
@@ -47,14 +41,14 @@ export function useAuth() {
           redirect: false,
         });
 
-        if (result?.error) {
+        if (!result || result.error || !result.ok) {
           return {
             success: false as const,
-            error: normalizeAuthError(result.error),
+            error: getAuthErrorMessage(result?.error ?? 'Callback'),
           };
         }
 
-        router.push('/');
+        router.push(getCallbackPath());
         router.refresh();
 
         return { success: true as const };
@@ -73,7 +67,7 @@ export function useAuth() {
   }, []);
 
   const loginWithGoogle = useCallback(async () => {
-    await signIn('google', { callbackUrl: '/' });
+    await signIn('google', { callbackUrl: getCallbackPath() });
   }, []);
 
   const signup = useCallback(

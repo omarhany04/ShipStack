@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import {
   hashPassword,
@@ -24,6 +25,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     try {
       body = await request.json();
     } catch {
+      return NextResponse.json(
+        { success: false, error: 'Invalid request body.' },
+        { status: 400 }
+      );
+    }
+
+    if (!body || typeof body !== 'object') {
       return NextResponse.json(
         { success: false, error: 'Invalid request body.' },
         { status: 400 }
@@ -114,6 +122,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       { status: 201 }
     );
   } catch (error) {
+    // Two simultaneous submissions can both pass the lookup above.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'An account with this email already exists.',
+          field: 'email',
+        },
+        { status: 409 }
+      );
+    }
+
     console.error('[Auth] Signup error:', error);
     return NextResponse.json(
       {

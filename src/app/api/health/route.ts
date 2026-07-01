@@ -22,6 +22,13 @@ export async function GET(): Promise<NextResponse> {
       cooldownRemaining: provider.disabledUntil ? Math.max(0, provider.disabledUntil - Date.now()) : 0,
       lastError: provider.lastError,
     })),
+    models: aiOrchestrator.getModelSnapshot().map((state) => ({
+      provider: state.provider,
+      model: state.model,
+      cooldownRemaining: Math.max(0, (state.disabledUntil ?? 0) - Date.now()),
+      totalRequests: state.totalRequests,
+      totalFailures: state.totalFailures,
+    })),
     cache: cacheStats,
     recentErrors: recentErrors.map((entry) => ({
       timestamp: entry.timestamp,

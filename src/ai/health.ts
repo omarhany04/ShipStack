@@ -1,129 +1,137 @@
 import { getEnvConfig } from '@/config/env';
-import { AIProvider, ProviderHealthState } from './types';
 import { aiLogger } from './logger';
+import { isProviderConfigured } from './models';
+import {
+  AIModelRef,
+  AIProvider,
+  AIProviderError,
+  ModelHealthState,
+  ProviderHealthState,
+} from './types';
 
-class ProviderHealthManager {
-  private states = new Map<AIProvider, ProviderHealthState>();
+const RETIRED_MODEL_COOLDOWN_MS = 6 * 60 * 60 * 1000;
+const AUTH_COOLDOWN_MS = 10 * 60 * 1000;
 
-  constructor() {
-    for (const provider of Object.values(AIProvider)) {
-      this.states.set(provider, {
-        provider,
-        isAvailable: true,
-        disabledUntil: null,
-        consecutiveFailures: 0,
-        lastError: null,
-        lastErrorTimestamp: null,
-        totalRequests: 0,
-        totalFailures: 0,
-      });
-    }
+/** Tracks cooldowns per model, because free quotas are counted per model, not per provider. */
+class ModelHealthManager {
+  private states = new Map<string, ModelHealthState>();
+  private providerDisabledUntil = new Map<AIProvider, number>();
+
+  isAvailable(ref: AIModelRef) {
+    return this.getCooldownRemaining(ref) === 0;
   }
 
-  isAvailable(provider: AIProvider) {
-    const state = this.getState(provider);
+  getCooldownRemaining(ref: AIModelRef) {
+    const until = Math.max(
+      this.states.get(ref.key)?.disabledUntil ?? 0,
+      this.providerDisabledUntil.get(ref.provider) ?? 0
+    );
 
-    if (state.disabledUntil !== null) {
-      if (Date.now() >= state.disabledUntil) {
-        state.isAvailable = true;
-        state.disabledUntil = null;
-        aiLogger.info('Provider cooldown expired, re-enabling', provider, undefined, {
-          lastError: state.lastError,
-        });
-      } else {
-        return false;
-      }
-    }
-
-    return state.isAvailable;
+    return Math.max(0, until - Date.now());
   }
 
-  getAvailableProviders() {
-    return Object.values(AIProvider).filter((provider) => this.isAvailable(provider));
-  }
-
-  recordSuccess(provider: AIProvider) {
-    const state = this.getState(provider);
+  recordSuccess(ref: AIModelRef) {
+    const state = this.getState(ref);
     state.totalRequests += 1;
     state.consecutiveFailures = 0;
-    state.isAvailable = true;
     state.disabledUntil = null;
   }
 
-  recordFailure(provider: AIProvider, errorMessage: string, isQuotaOrRateLimit: boolean) {
-    const state = this.getState(provider);
-    const config = getEnvConfig();
+  recordFailure(ref: AIModelRef, error: unknown) {
+    const { defaultCooldownMs, maxCooldownMs } = getEnvConfig().health;
+    const state = this.getState(ref);
+    const providerError = error instanceof AIProviderError ? error : null;
 
     state.totalRequests += 1;
     state.totalFailures += 1;
     state.consecutiveFailures += 1;
-    state.lastError = errorMessage;
-    state.lastErrorTimestamp = Date.now();
+    state.lastError = error instanceof Error ? error.message : 'Unknown error';
 
-    if (isQuotaOrRateLimit) {
-      const factor = Math.min(
-        2 ** (state.consecutiveFailures - 1),
-        config.health.maxCooldownMs / config.health.defaultCooldownMs
-      );
-      const cooldownMs = Math.min(
-        config.health.defaultCooldownMs * factor,
-        config.health.maxCooldownMs
-      );
-
-      state.isAvailable = false;
-      state.disabledUntil = Date.now() + cooldownMs;
-      aiLogger.warn('Provider disabled due to quota or rate limiting', provider, undefined, {
-        cooldownMs,
-        consecutiveFailures: state.consecutiveFailures,
-      });
-      return;
+    let cooldownMs = 0;
+    if (providerError?.statusCode === 401 || providerError?.statusCode === 403) {
+      this.providerDisabledUntil.set(ref.provider, Date.now() + AUTH_COOLDOWN_MS);
+      cooldownMs = AUTH_COOLDOWN_MS;
+    } else if (providerError?.statusCode === 404) {
+      cooldownMs = RETIRED_MODEL_COOLDOWN_MS;
+    } else if (providerError?.isQuotaError || providerError?.isRateLimitError) {
+      cooldownMs =
+        providerError.retryAfterMs ??
+        Math.min(defaultCooldownMs * 2 ** (state.consecutiveFailures - 1), maxCooldownMs);
+    } else if (providerError?.statusCode && providerError.statusCode >= 500) {
+      cooldownMs = Math.min(20_000 * state.consecutiveFailures, defaultCooldownMs);
+    } else if (state.consecutiveFailures >= 2) {
+      cooldownMs = defaultCooldownMs;
     }
 
-    if (state.consecutiveFailures >= 3) {
-      state.isAvailable = false;
-      state.disabledUntil = Date.now() + config.health.defaultCooldownMs;
-      aiLogger.warn('Provider temporarily disabled after repeated failures', provider, undefined, {
-        cooldownMs: config.health.defaultCooldownMs,
-        consecutiveFailures: state.consecutiveFailures,
+    if (cooldownMs > 0) {
+      state.disabledUntil = Date.now() + cooldownMs;
+      aiLogger.warn(`Model cooling down: ${ref.model}`, ref.provider, undefined, {
+        cooldownMs,
+        statusCode: providerError?.statusCode ?? null,
       });
     }
   }
 
   resetProvider(provider: AIProvider) {
-    const state = this.getState(provider);
-    state.isAvailable = true;
-    state.disabledUntil = null;
-    state.consecutiveFailures = 0;
-    state.lastError = null;
-    state.lastErrorTimestamp = null;
+    this.providerDisabledUntil.delete(provider);
+    for (const [key, state] of this.states) {
+      if (state.provider === provider) {
+        this.states.delete(key);
+      }
+    }
     aiLogger.info('Provider manually reset', provider);
   }
 
-  getHealthSnapshot() {
-    for (const provider of Object.values(AIProvider)) {
-      this.isAvailable(provider);
-    }
-
-    return Array.from(this.states.values()).map((state) => ({ ...state }));
+  getModelSnapshot() {
+    return [...this.states.values()].map((state) => ({ ...state }));
   }
 
-  getCooldownRemaining(provider: AIProvider) {
-    const state = this.getState(provider);
-    if (state.disabledUntil === null) {
-      return 0;
-    }
+  /** A provider counts as available while at least one of its models can take requests. */
+  getHealthSnapshot(): ProviderHealthState[] {
+    const now = Date.now();
 
-    return Math.max(0, state.disabledUntil - Date.now());
+    return Object.values(AIProvider).map((provider) => {
+      const states = [...this.states.values()].filter((state) => state.provider === provider);
+      const providerUntil = this.providerDisabledUntil.get(provider) ?? 0;
+      const cooling = states.filter((state) => (state.disabledUntil ?? 0) > now);
+      const allCooling = states.length > 0 && cooling.length === states.length;
+      const soonest = allCooling
+        ? Math.min(...cooling.map((state) => state.disabledUntil ?? now))
+        : 0;
+      const disabledUntil = Math.max(providerUntil > now ? providerUntil : 0, soonest);
+      const lastFailed = states.filter((state) => state.lastError).pop();
+
+      return {
+        provider,
+        isAvailable: isProviderConfigured(provider) && disabledUntil === 0,
+        disabledUntil: disabledUntil || null,
+        consecutiveFailures: Math.max(0, ...states.map((state) => state.consecutiveFailures)),
+        lastError: lastFailed?.lastError ?? null,
+        lastErrorTimestamp: null,
+        totalRequests: states.reduce((sum, state) => sum + state.totalRequests, 0),
+        totalFailures: states.reduce((sum, state) => sum + state.totalFailures, 0),
+      };
+    });
   }
 
-  private getState(provider: AIProvider) {
-    const state = this.states.get(provider);
+  private getState(ref: AIModelRef) {
+    let state = this.states.get(ref.key);
     if (!state) {
-      throw new Error(`[HealthManager] Unknown provider: ${provider}`);
+      state = {
+        key: ref.key,
+        provider: ref.provider,
+        model: ref.model,
+        disabledUntil: null,
+        consecutiveFailures: 0,
+        lastError: null,
+        totalRequests: 0,
+        totalFailures: 0,
+      };
+      this.states.set(ref.key, state);
     }
 
     return state;
   }
 }
 
-export const healthManager = new ProviderHealthManager();
+export const healthManager = new ModelHealthManager();

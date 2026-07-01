@@ -2,17 +2,14 @@ interface EnvConfig {
   gemini: {
     apiKey: string;
     baseUrl: string;
-    model: string;
   };
   groq: {
     apiKey: string;
     baseUrl: string;
-    model: string;
   };
   openRouter: {
     apiKey: string;
     baseUrl: string;
-    model: string;
   };
   cache: {
     ttlMs: number;
@@ -29,14 +26,6 @@ interface EnvConfig {
   database: {
     url: string | null;
   };
-}
-
-function requireEnv(key: string): string {
-  const value = process.env[key];
-  if (!value || value.trim() === '') {
-    throw new Error(`[ENV] Missing required environment variable: ${key}`);
-  }
-  return value.trim();
 }
 
 function optionalEnv(key: string, fallback: string): string {
@@ -67,25 +56,19 @@ export function getEnvConfig(): EnvConfig {
 
   cachedConfig = {
     gemini: {
-      apiKey: requireEnv('GEMINI_API_KEY'),
+      apiKey: optionalEnv('GEMINI_API_KEY', ''),
       baseUrl: optionalEnv(
         'GEMINI_BASE_URL',
         'https://generativelanguage.googleapis.com/v1beta'
       ),
-      model: optionalEnv('GEMINI_MODEL', 'gemini-2.5-flash-lite'),
     },
     groq: {
-      apiKey: requireEnv('GROQ_API_KEY'),
+      apiKey: optionalEnv('GROQ_API_KEY', ''),
       baseUrl: optionalEnv('GROQ_BASE_URL', 'https://api.groq.com/openai/v1'),
-      model: optionalEnv('GROQ_MODEL', 'llama-3.1-8b-instant'),
     },
     openRouter: {
-      apiKey: requireEnv('OPENROUTER_API_KEY'),
+      apiKey: optionalEnv('OPENROUTER_API_KEY', ''),
       baseUrl: optionalEnv('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1'),
-      model: optionalEnv(
-        'OPENROUTER_MODEL',
-        'meta-llama/llama-3.3-70b-instruct:free'
-      ),
     },
     cache: {
       ttlMs: numberEnv('CACHE_TTL_MS', 600_000),

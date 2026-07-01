@@ -1,11 +1,13 @@
 import { getEnvConfig } from '@/config/env';
 import { aiCache } from './cache';
 import { GeminiClient } from './gemini';
-import { GroqClient } from './groq';
 import { healthManager } from './health';
+import { parseModelJson, stripCodeFences } from './json';
 import { aiLogger } from './logger';
-import { OpenRouterClient } from './openrouter';
+import { getModelChain } from './models';
+import { groqClient, openRouterClient } from './openai-compatible';
 import {
+  AIModelRef,
   AIOrchestrationError,
   AIProvider,
   AIProviderClient,
@@ -13,288 +15,229 @@ import {
   AIRequest,
   AIResponse,
   AITask,
-  TaskRoutingRule,
 } from './types';
 
-const ROUTING_RULES: TaskRoutingRule[] = [
-  {
-    task: AITask.BLUEPRINT_GENERATION,
-    primary: AIProvider.GEMINI,
-    fallbacks: [AIProvider.GROQ, AIProvider.OPENROUTER],
-  },
-  {
-    task: AITask.CODE_GENERATION,
-    primary: AIProvider.GROQ,
-    fallbacks: [AIProvider.GEMINI, AIProvider.OPENROUTER],
-  },
-  {
-    task: AITask.CODE_IMPROVEMENT,
-    primary: AIProvider.OPENROUTER,
-    fallbacks: [AIProvider.GEMINI, AIProvider.GROQ],
-  },
-  {
-    task: AITask.CODE_FIX,
-    primary: AIProvider.OPENROUTER,
-    fallbacks: [AIProvider.GROQ, AIProvider.GEMINI],
-  },
-  {
-    task: AITask.CHAT_ASSISTANT,
-    primary: AIProvider.GEMINI,
-    fallbacks: [AIProvider.OPENROUTER, AIProvider.GROQ],
-  },
-];
+const DEFAULT_DEADLINE_MS = 110_000;
+/** When a model is still silent after this long, the next one starts alongside it. */
+const HEDGE_DELAY_MS = 9_000;
+const MAX_PARALLEL_ATTEMPTS = 3;
 
 class AIOrchestrator {
-  private clients = new Map<AIProvider, AIProviderClient>([
-    [AIProvider.GEMINI, new GeminiClient()],
-    [AIProvider.GROQ, new GroqClient()],
-    [AIProvider.OPENROUTER, new OpenRouterClient()],
-  ]);
+  private clients: Record<AIProvider, AIProviderClient> = {
+    [AIProvider.GEMINI]: new GeminiClient(),
+    [AIProvider.GROQ]: groqClient,
+    [AIProvider.OPENROUTER]: openRouterClient,
+  };
 
   async execute(request: AIRequest): Promise<AIResponse> {
     const startedAt = Date.now();
+    const useCache = request.useCache !== false && !request.images?.length;
     const cacheKey = aiCache.generateKey(request.task, request.prompt, request.systemPrompt);
-    const cached = aiCache.get(cacheKey);
+    const cached = useCache ? aiCache.get(cacheKey) : null;
+    const chain = getModelChain(request);
 
     if (cached) {
       const response: AIResponse = {
-        provider: this.getPrimaryProvider(request.task),
+        provider: chain[0]?.provider ?? AIProvider.GEMINI,
+        model: 'cache',
         task: request.task,
         raw: cached,
-        parsed: request.expectJson ? this.safeJsonParse(cached) : null,
+        parsed: request.expectJson ? (parseModelJson(cached)?.value ?? null) : null,
         latencyMs: Date.now() - startedAt,
         fromCache: true,
         timestamp: Date.now(),
       };
-
       void this.logUsageSuccess(response);
-      aiLogger.info('Cache hit - returning cached response', response.provider, request.task);
       return response;
     }
 
-    const providerOrder = this.resolveProviderOrder(request.task);
-    if (providerOrder.length === 0) {
-      aiLogger.error('No available providers for task', undefined, request.task, {
-        health: healthManager.getHealthSnapshot(),
-      });
-      return this.retryWithGlobalBackoff(request, startedAt);
+    if (chain.length === 0) {
+      throw new AIOrchestrationError(
+        request.task,
+        [],
+        'No AI model is configured for this request. Set at least one of GEMINI_API_KEY, GROQ_API_KEY, or OPENROUTER_API_KEY.'
+      );
     }
 
-    const attemptedProviders: AIProvider[] = [];
-    const errors: Array<{ provider: AIProvider; error: string }> = [];
+    const deadline = startedAt + (request.deadlineMs ?? DEFAULT_DEADLINE_MS);
+    const { maxGlobalRetries, retryDelayMs } = getEnvConfig().orchestrator;
+    let lastError = 'every model is cooling down';
 
-    for (const provider of providerOrder) {
-      attemptedProviders.push(provider);
+    for (let round = 0; round <= maxGlobalRetries; round += 1) {
+      const available = chain.filter((ref) => healthManager.isAvailable(ref));
 
-      try {
-        const result = await this.executeWithProvider(provider, request);
-        aiCache.set(cacheKey, result.raw);
-        healthManager.recordSuccess(provider);
-        void this.logUsageSuccess(result);
-
-        aiLogger.info(`Request succeeded with ${provider}`, provider, request.task, {
-          latencyMs: result.latencyMs,
-          contentLength: result.raw.length,
-        });
-
-        return result;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : 'Unknown error';
-        errors.push({ provider, error: message });
-
-        if (error instanceof AIProviderError) {
-          healthManager.recordFailure(
-            provider,
-            message,
-            error.isQuotaError || error.isRateLimitError
-          );
-          void this.logUsageFailure(error, request.task, Date.now() - startedAt);
-          aiLogger.warn(`Provider failed: ${message}`, provider, request.task, {
-            statusCode: error.statusCode,
-            isQuotaError: error.isQuotaError,
-            isRateLimitError: error.isRateLimitError,
-          });
-        } else {
-          healthManager.recordFailure(provider, message, false);
-          aiLogger.error(`Unexpected provider error: ${message}`, provider, request.task);
+      if (available.length > 0) {
+        const outcome = await this.runChain(available, request, deadline);
+        if ('response' in outcome) {
+          if (useCache) {
+            aiCache.set(cacheKey, outcome.response.raw);
+          }
+          return outcome.response;
         }
+        lastError = outcome.error;
       }
+
+      const cooldowns = chain.map((ref) => healthManager.getCooldownRemaining(ref));
+      const waitMs = Math.max(Math.min(...cooldowns), retryDelayMs) + 250;
+      if (round === maxGlobalRetries || Date.now() + waitMs >= deadline) {
+        break;
+      }
+
+      aiLogger.warn(`All models busy, retrying in ${waitMs}ms`, undefined, request.task);
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
     }
 
-    aiLogger.error('All ordered providers failed', undefined, request.task, {
-      attemptedProviders,
-      errors,
-    });
-
-    return this.retryWithGlobalBackoff(request, startedAt);
+    throw new AIOrchestrationError(
+      request.task,
+      [...new Set(chain.map((ref) => ref.provider))],
+      `All ${chain.length} AI models failed. Last error: ${lastError}`
+    );
   }
 
-  private async executeWithProvider(provider: AIProvider, request: AIRequest): Promise<AIResponse> {
-    const client = this.clients.get(provider);
-    if (!client) {
-      throw new AIProviderError(provider, null, false, false, false, `No client for ${provider}`);
+  /**
+   * Walks the chain in order. A failure moves on immediately; a slow model keeps running while the
+   * next one starts, and the first usable answer wins.
+   */
+  private runChain(
+    refs: AIModelRef[],
+    request: AIRequest,
+    deadline: number
+  ): Promise<{ response: AIResponse } | { error: string }> {
+    return new Promise((resolve) => {
+      const controller = new AbortController();
+      let nextIndex = 0;
+      let running = 0;
+      let settled = false;
+      let lastError = 'time budget exceeded';
+      let hedgeTimer: ReturnType<typeof setTimeout> | undefined;
+
+      const finish = (result: { response: AIResponse } | { error: string }) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        clearTimeout(hedgeTimer);
+        clearTimeout(deadlineTimer);
+        controller.abort();
+        resolve(result);
+      };
+
+      const deadlineTimer = setTimeout(
+        () => finish({ error: lastError }),
+        Math.max(0, deadline - Date.now())
+      );
+
+      const startNext = () => {
+        clearTimeout(hedgeTimer);
+        if (settled) {
+          return;
+        }
+
+        // Parallel requests may have found out that a model is overloaded in the meantime.
+        while (nextIndex < refs.length && !healthManager.isAvailable(refs[nextIndex])) {
+          nextIndex += 1;
+        }
+
+        if (nextIndex >= refs.length) {
+          if (running === 0) {
+            finish({ error: lastError });
+          }
+          return;
+        }
+
+        const ref = refs[nextIndex];
+        nextIndex += 1;
+        running += 1;
+
+        void this.callModel(ref, request, controller.signal).then(
+          (response) => {
+            running -= 1;
+            if (!settled) {
+              healthManager.recordSuccess(ref);
+              void this.logUsageSuccess(response);
+              aiLogger.info(`Request succeeded with ${ref.model}`, ref.provider, request.task, {
+                latencyMs: response.latencyMs,
+              });
+              finish({ response });
+            }
+          },
+          (error) => {
+            running -= 1;
+            // Requests cancelled because another model answered first are not failures.
+            if (settled) {
+              return;
+            }
+            lastError = error instanceof Error ? error.message : 'Unknown error';
+            healthManager.recordFailure(ref, error);
+            aiLogger.warn(`Model failed: ${lastError}`, ref.provider, request.task);
+            if (error instanceof AIProviderError) {
+              void this.logUsageFailure(error, request.task);
+            }
+            startNext();
+          }
+        );
+
+        hedgeTimer = setTimeout(() => {
+          if (running < MAX_PARALLEL_ATTEMPTS) {
+            startNext();
+          }
+        }, HEDGE_DELAY_MS);
+      };
+
+      startNext();
+    });
+  }
+
+  private async callModel(
+    ref: AIModelRef,
+    request: AIRequest,
+    signal: AbortSignal
+  ): Promise<AIResponse> {
+    const startedAt = Date.now();
+    const raw = await this.clients[ref.provider].complete(request, ref, signal);
+    let content = stripCodeFences(raw.content.trim());
+    let parsed: unknown = null;
+
+    if (/length|max_tokens/i.test(raw.finishReason ?? '')) {
+      throw this.outputError(ref, 'output was cut off before it was complete');
     }
 
-    const callStartedAt = Date.now();
-    const rawResponse = await client.complete(request);
-    const latencyMs = Date.now() - callStartedAt;
-    let content = this.stripCodeFences(rawResponse.content.trim());
-    let parsed: unknown | null = null;
-
     if (request.expectJson) {
-      parsed = this.safeJsonParse(content);
-      if (parsed === null) {
-        const extracted = this.extractJsonFromText(content);
-        if (extracted) {
-          content = extracted;
-          parsed = this.safeJsonParse(extracted);
-        }
+      const result = parseModelJson(raw.content);
+      if (!result) {
+        throw this.outputError(ref, `invalid JSON starting with "${content.slice(0, 80)}"`);
       }
 
-      if (parsed === null) {
-        throw new AIProviderError(
-          provider,
-          null,
-          false,
-          false,
-          true,
-          `Provider returned invalid JSON. Content starts with: "${content.slice(0, 100)}"`
-        );
+      const problem = request.validate?.(result.value);
+      if (problem) {
+        throw this.outputError(ref, problem);
       }
+
+      content = result.text;
+      parsed = result.value;
     }
 
     return {
-      provider,
+      provider: ref.provider,
+      model: ref.model,
       task: request.task,
       raw: content,
       parsed,
-      latencyMs,
+      latencyMs: Date.now() - startedAt,
       fromCache: false,
       timestamp: Date.now(),
     };
   }
 
-  private resolveProviderOrder(task: AITask) {
-    const ordered = this.getOrderedProviders(task);
-    const available = ordered.filter((provider) => healthManager.isAvailable(provider));
-    aiLogger.debug(
-      `Provider order for ${task}: [${ordered.join(', ')}] -> [${available.join(', ')}]`,
-      undefined,
-      task
+  private outputError(ref: AIModelRef, reason: string) {
+    return new AIProviderError(
+      ref.provider,
+      null,
+      false,
+      false,
+      true,
+      `${ref.model} returned unusable output: ${reason}`
     );
-    return available;
-  }
-
-  private async retryWithGlobalBackoff(
-    request: AIRequest,
-    originalStartedAt: number
-  ): Promise<AIResponse> {
-    const config = getEnvConfig();
-
-    for (let attempt = 1; attempt <= config.orchestrator.maxGlobalRetries; attempt += 1) {
-      const shortestWait = this.getShortestCooldownForTask(request.task);
-      const waitMs =
-        shortestWait > 0
-          ? shortestWait + 500
-          : config.orchestrator.retryDelayMs * attempt;
-
-      aiLogger.warn(`Global retry attempt ${attempt}`, undefined, request.task, {
-        waitMs,
-        shortestCooldownMs: shortestWait,
-      });
-      await this.sleep(waitMs);
-
-      const providers = this.resolveProviderOrder(request.task);
-      for (const provider of providers) {
-        try {
-          const result = await this.executeWithProvider(provider, request);
-          const cacheKey = aiCache.generateKey(request.task, request.prompt, request.systemPrompt);
-          aiCache.set(cacheKey, result.raw);
-          healthManager.recordSuccess(provider);
-          void this.logUsageSuccess(result);
-          return result;
-        } catch (error) {
-          const message = error instanceof Error ? error.message : 'Unknown error';
-          if (error instanceof AIProviderError) {
-            healthManager.recordFailure(
-              provider,
-              message,
-              error.isQuotaError || error.isRateLimitError
-            );
-            void this.logUsageFailure(error, request.task, Date.now() - originalStartedAt);
-          } else {
-            healthManager.recordFailure(provider, message, false);
-          }
-        }
-      }
-    }
-
-    throw new AIOrchestrationError(
-      request.task,
-      Object.values(AIProvider),
-      `All providers failed after ${config.orchestrator.maxGlobalRetries} global retry attempts.`
-    );
-  }
-
-  private stripCodeFences(text: string) {
-    const match = text.match(/^```(?:\w+)?\s*\n?([\s\S]*?)\n?\s*```$/);
-    return match ? match[1].trim() : text;
-  }
-
-  private extractJsonFromText(text: string) {
-    const objectMatch = text.match(/\{[\s\S]*\}/);
-    if (objectMatch) {
-      try {
-        JSON.parse(objectMatch[0]);
-        return objectMatch[0];
-      } catch {}
-    }
-
-    const arrayMatch = text.match(/\[[\s\S]*\]/);
-    if (arrayMatch) {
-      try {
-        JSON.parse(arrayMatch[0]);
-        return arrayMatch[0];
-      } catch {}
-    }
-
-    return null;
-  }
-
-  private safeJsonParse(text: string) {
-    try {
-      return JSON.parse(text);
-    } catch {
-      return null;
-    }
-  }
-
-  private getPrimaryProvider(task: AITask) {
-    return ROUTING_RULES.find((rule) => rule.task === task)?.primary ?? AIProvider.GEMINI;
-  }
-
-  private getOrderedProviders(task: AITask) {
-    const rule = ROUTING_RULES.find((item) => item.task === task);
-    return rule ? [rule.primary, ...rule.fallbacks] : Object.values(AIProvider);
-  }
-
-  private getShortestCooldownForTask(task: AITask) {
-    let shortestWait = Infinity;
-
-    for (const provider of this.getOrderedProviders(task)) {
-      const waitMs = healthManager.getCooldownRemaining(provider);
-      if (waitMs > 0) {
-        shortestWait = Math.min(shortestWait, waitMs);
-      }
-    }
-
-    return Number.isFinite(shortestWait) ? shortestWait : 0;
-  }
-
-  private sleep(ms: number) {
-    return new Promise<void>((resolve) => {
-      setTimeout(resolve, ms);
-    });
   }
 
   private async logUsageSuccess(response: AIResponse) {
@@ -304,15 +247,19 @@ class AIOrchestrator {
     } catch {}
   }
 
-  private async logUsageFailure(error: AIProviderError, task: AITask, latencyMs: number) {
+  private async logUsageFailure(error: AIProviderError, task: AITask) {
     try {
       const usageModule = await import('@/lib/services/usage.service');
-      await usageModule.UsageService.logFromError(error, task, latencyMs);
+      await usageModule.UsageService.logFromError(error, task, 0);
     } catch {}
   }
 
   getHealthSnapshot() {
     return healthManager.getHealthSnapshot();
+  }
+
+  getModelSnapshot() {
+    return healthManager.getModelSnapshot();
   }
 
   resetProvider(provider: AIProvider) {

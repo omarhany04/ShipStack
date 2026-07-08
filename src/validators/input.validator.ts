@@ -7,7 +7,7 @@ export interface InputValidationResult {
 const INPUT_CONSTRAINTS = {
   minLength: 10,
   maxLength: 4000,
-  minWords: 3,
+  minWords: 2,
   maxWords: 650,
 } as const;
 
@@ -28,46 +28,6 @@ const INJECTION_PATTERNS: RegExp[] = [
   /\brequire\s*\(/i,
   /__proto__/i,
   /constructor\s*\[/i,
-];
-
-const SIGNAL_WORDS = [
-  'app',
-  'application',
-  'platform',
-  'system',
-  'tool',
-  'website',
-  'site',
-  'service',
-  'dashboard',
-  'portal',
-  'marketplace',
-  'store',
-  'shop',
-  'tracker',
-  'manager',
-  'builder',
-  'generator',
-  'social',
-  'network',
-  'delivery',
-  'booking',
-  'scheduling',
-  'ecommerce',
-  'e-commerce',
-  'blog',
-  'forum',
-  'chat',
-  'messaging',
-  'crm',
-  'erp',
-  'saas',
-  'want',
-  'build',
-  'create',
-  'make',
-  'need',
-  'like',
 ];
 
 export function validateUserInput(raw: unknown): InputValidationResult {
@@ -115,16 +75,6 @@ export function validateUserInput(raw: unknown): InputValidationResult {
     if (pattern.test(sanitized)) {
       errors.push('Input contains disallowed patterns.');
       break;
-    }
-  }
-
-  if (errors.length === 0) {
-    const lower = sanitized.toLowerCase();
-    const hasSignalWord = SIGNAL_WORDS.some((word) => lower.includes(word));
-    if (!hasSignalWord) {
-      errors.push(
-        'Input does not appear to describe an application. Please describe the app, platform, or tool you want to build.'
-      );
     }
   }
 

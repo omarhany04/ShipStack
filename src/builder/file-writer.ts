@@ -8,10 +8,11 @@ import {
   type ResolvedProjectImageContext,
 } from '@/generator/demo-media';
 import { GeneratedFile } from '@/generator/types';
+import { getFileContents, isSiteProject } from './project-files';
 
 export interface FileNode {
   file: {
-    contents: string;
+    contents: string | Uint8Array;
   };
 }
 
@@ -552,6 +553,10 @@ export function normalizeGeneratedFiles(
   files: GeneratedFile[],
   projectContextInput?: ProjectImageContextInput
 ): GeneratedFile[] {
+  if (isSiteProject(files)) {
+    return files;
+  }
+
   const resolvedProjectContext = resolveProjectImageContext(
     projectContextInput,
     inferProjectName(files) ?? 'generated-app'
@@ -568,6 +573,10 @@ export function prepareGeneratedFiles(
   files: GeneratedFile[],
   projectContextInput?: ProjectImageContextInput
 ): GeneratedFile[] {
+  if (isSiteProject(files)) {
+    return files;
+  }
+
   const resolvedProjectContext = resolveProjectImageContext(
     projectContextInput,
     inferProjectName(files) ?? 'generated-app'
@@ -603,7 +612,7 @@ function insertIntoTree(tree: FileSystemTree, segments: string[], content: strin
   if (segments.length === 1) {
     tree[segments[0]] = {
       file: {
-        contents: content,
+        contents: getFileContents(content),
       },
     };
     return;
@@ -758,7 +767,10 @@ export function validateGeneratedFiles(files: GeneratedFile[]): ValidationIssue[
     });
   }
 
-  issues.push(...collectBrokenRouteReferences(normalizedFiles));
+  // Links in site projects are checked against the real pages while the site is designed.
+  if (!isSiteProject(files)) {
+    issues.push(...collectBrokenRouteReferences(normalizedFiles));
+  }
 
   return issues;
 }

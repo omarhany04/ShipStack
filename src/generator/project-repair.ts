@@ -5,14 +5,10 @@ import { aiLogger } from '@/ai/logger';
 import { aiOrchestrator } from '@/ai/orchestrator';
 import { AITask } from '@/ai/types';
 import { type ValidationIssue, validateGeneratedFiles } from '@/builder/file-writer';
+import { isSiteProject } from '@/builder/project-files';
 import { getGeneratedPageFilePath, normalizeGeneratedRoute } from '@/lib/generated-route';
 import { Blueprint } from '@/validators/blueprint.validator';
-import { selectStableDesignProfile } from './design-system';
-import { generateBackendFiles } from './templates/backend';
-import { generateConfigFiles } from './templates/config';
-import { generateDatabaseFiles } from './templates/database';
-import { generateFrontendFiles } from './templates/frontend';
-import { generateStyleFiles } from './templates/styles';
+import { renderSiteProject } from './site/render';
 import { GeneratedFile } from './types';
 
 const REPAIRABLE_FILE_PATTERN = /\.(?:[cm]?[jt]sx?)$/i;
@@ -47,6 +43,10 @@ export async function repairGeneratedProject(
   errorContext?: string,
   options: ProjectRepairOptions = {}
 ): Promise<ProjectRepairResult> {
+  if (blueprint.site && isSiteProject(files)) {
+    return restoreSiteProject(files, blueprint);
+  }
+
   const warnings = new Set<string>();
   const repairedPaths = new Set<string>();
   const maxRepairFilesPerPass = options.aggressive
@@ -90,20 +90,13 @@ export async function repairGeneratedProject(
         continue;
       }
 
-      let repairedContent =
-        fileIssues.length > 0 || fileValidationIssues.length > 0
-          ? attemptLocalRepair(targetFile, blueprint, fileIssues, fileValidationIssues, errorContext)
-          : null;
-
-      if (!repairedContent) {
-        repairedContent = await repairSingleFile(
-          targetFile,
-          blueprint,
-          fileIssues,
-          fileValidationIssues,
-          errorContext
-        );
-      }
+      const repairedContent = await repairSingleFile(
+        targetFile,
+        blueprint,
+        fileIssues,
+        fileValidationIssues,
+        errorContext
+      );
 
       if (!repairedContent || repairedContent.trim() === targetFile.content.trim()) {
         continue;
@@ -167,6 +160,20 @@ export async function repairGeneratedProject(
   };
 }
 
+/** Site projects are rendered from their blueprint, so repairing one means rendering it again. */
+function restoreSiteProject(files: GeneratedFile[], blueprint: Blueprint): ProjectRepairResult {
+  const current = new Map(files.map((file) => [file.path, file.content]));
+  const rendered = renderSiteProject(blueprint);
+  const repairedPaths = rendered.filter((file) => current.get(file.path) !== file.content).map((file) => file.path);
+  return {
+    files: dedupeFiles([...files, ...rendered]),
+    warnings: [],
+    repairedPaths,
+    unresolvedIssues: [],
+    unresolvedValidationIssues: [],
+  };
+}
+
 export function collectSyntaxIssues(files: GeneratedFile[]) {
   return files.flatMap((file) => collectFileSyntaxIssues(file.path, file.content));
 }
@@ -210,34 +217,6 @@ function collectFileSyntaxIssues(path: string, content: string): FileSyntaxIssue
       column: location.character + 1,
     };
   });
-}
-
-function attemptLocalRepair(
-  file: GeneratedFile,
-  blueprint: Blueprint,
-  issues: FileSyntaxIssue[],
-  validationIssues: ValidationIssue[],
-  errorContext?: string
-) {
-  const fallbackContent = buildTemplateFallback(file.path, blueprint);
-  if (!fallbackContent) {
-    return null;
-  }
-
-  const fallbackIssues = collectFileSyntaxIssues(file.path, fallbackContent);
-  if (fallbackIssues.length > 0) {
-    return null;
-  }
-
-  aiLogger.info('Applied local fallback repair', undefined, AITask.CODE_FIX, {
-    file: file.path,
-    originalIssues: [
-      ...issues.map((issue) => issue.message),
-      ...validationIssues.map((issue) => issue.message),
-    ].slice(0, 4),
-    hadErrorContext: Boolean(errorContext),
-  });
-  return fallbackContent;
 }
 
 function pickRepairTargets(
@@ -290,16 +269,6 @@ async function buildMissingRepairFile(
   validationIssues: ValidationIssue[],
   errorContext?: string
 ): Promise<GeneratedFile | null> {
-  const fallbackContent = buildTemplateFallback(path, blueprint);
-  if (fallbackContent) {
-    return {
-      path,
-      content: fallbackContent,
-      source: 'template',
-      description: `Fallback repair for ${path}`,
-    };
-  }
-
   const repairedContent = await repairMissingFile(path, blueprint, validationIssues, errorContext);
   if (!repairedContent) {
     return null;
@@ -531,19 +500,6 @@ function resolveAliasCandidates(specifier: string) {
     `${basePath}/index.js`,
     `${basePath}/index.jsx`,
   ];
-}
-
-function buildTemplateFallback(path: string, blueprint: Blueprint) {
-  const designProfile = selectStableDesignProfile(blueprint);
-  const fallbacks = [
-    ...generateConfigFiles(blueprint),
-    ...generateDatabaseFiles(blueprint),
-    ...generateBackendFiles(blueprint),
-    ...generateFrontendFiles(blueprint, designProfile),
-    ...generateStyleFiles(blueprint, designProfile),
-  ];
-
-  return fallbacks.find((file) => file.path === path)?.content ?? null;
 }
 
 function summarizeErrorContext(errorContext: string | undefined, targetPath: string) {

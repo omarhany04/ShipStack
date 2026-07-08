@@ -1,0 +1,76 @@
+import { PHOTO_LIBRARY } from './photo-library';
+import type { Random } from './random';
+import type { SiteImage } from './types';
+
+export type Orientation = 'l' | 'p';
+
+interface Photo {
+  id: string;
+  orientation: string;
+}
+
+const GROUPS = PHOTO_LIBRARY.map(([tags, photos]) => ({
+  tags: tags.split(' '),
+  photos: photos.split(' ').map((entry): Photo => {
+    const [id, orientation] = entry.split(':');
+    return { id, orientation };
+  }),
+}));
+
+/** Subjects offered to the model, so it only asks for photos that exist. */
+export const PHOTO_SUBJECTS = PHOTO_LIBRARY.map(([tags]) => tags);
+
+function normalizeWord(word: string) {
+  return word.length > 3 ? word.replace(/ies$/, 'y').replace(/s$/, '') : word;
+}
+
+function scoreGroup(tags: string[], words: Set<string>) {
+  const matches = tags.filter((tag) => words.has(normalizeWord(tag))).length;
+  // Prefer the group that is mostly about the subject over one that merely mentions it.
+  return matches === 0 ? 0 : matches + matches / tags.length;
+}
+
+export class PhotoPicker {
+  private readonly used = new Set<string>();
+
+  constructor(
+    private readonly random: Random,
+    alreadyUsed: Iterable<string> = []
+  ) {
+    for (const src of alreadyUsed) {
+      const id = src.match(/photo-([\w-]+)/)?.[1];
+      if (id) {
+        this.used.add(id);
+      }
+    }
+  }
+
+  /** Returns null when nothing relevant is left, unless `allowRepeat` is set. */
+  pick(subject: string, alt: string, orientation: Orientation, allowRepeat = false): SiteImage | null {
+    const words = new Set(subject.toLowerCase().split(/[^a-z]+/).filter(Boolean).map(normalizeWord));
+    const ranked = GROUPS.map((group) => ({ group, score: scoreGroup(group.tags, words) }))
+      .filter((entry) => entry.score > 0)
+      .sort((left, right) => right.score - left.score);
+    const minimum = (ranked[0]?.score ?? 0) * 0.45;
+
+    for (const { group, score } of ranked) {
+      if (score < minimum) {
+        break;
+      }
+      const free = group.photos.filter((photo) => !this.used.has(photo.id));
+      if (free.length > 0) {
+        return this.take(free, alt, orientation);
+      }
+    }
+
+    return allowRepeat && ranked.length > 0 ? this.take(ranked[0].group.photos, alt, orientation) : null;
+  }
+
+  private take(photos: Photo[], alt: string, orientation: Orientation): SiteImage {
+    const fitting = photos.filter((photo) => photo.orientation === orientation);
+    const pool = fitting.length > 0 ? fitting : photos;
+    const photo = pool[Math.floor(this.random() * pool.length)];
+    this.used.add(photo.id);
+    return { src: `https://images.unsplash.com/photo-${photo.id}?auto=format&fit=crop&q=75&w=1600`, alt };
+  }
+}

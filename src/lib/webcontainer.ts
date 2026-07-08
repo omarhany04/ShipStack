@@ -25,6 +25,52 @@ interface WebContainerRunOptions {
 
 let instance: WebContainer | null = null;
 let bootPromise: Promise<WebContainer> | null = null;
+let running: { url: string; files: Map<string, string | Uint8Array> } | null = null;
+
+function flattenTree(tree: FileSystemTree, prefix = ''): Array<[string, string | Uint8Array]> {
+  return Object.entries(tree).flatMap(([name, node]) =>
+    'directory' in node ? flattenTree(node.directory, `${prefix}${name}/`) : [[`${prefix}${name}`, node.file.contents] as [string, string | Uint8Array]]
+  );
+}
+
+function hasSameContents(left: string | Uint8Array | undefined, right: string | Uint8Array) {
+  return typeof left === 'string' || typeof right === 'string' || !left
+    ? left === right
+    : left.length === right.length && left.every((byte, index) => byte === right[index]);
+}
+
+/**
+ * Applies an edit to the preview that is already running. The dev server reloads the changed files,
+ * so nothing has to be installed again. Returns null when a fresh start is needed.
+ */
+async function updateRunningPreview(tree: FileSystemTree) {
+  const next = new Map(flattenTree(tree));
+  if (!instance || !running || running.files.get('package.json') !== next.get('package.json')) {
+    return null;
+  }
+
+  for (const path of running.files.keys()) {
+    if (!next.has(path)) {
+      await instance.fs.rm(path, { force: true });
+    }
+  }
+  let changed = 0;
+  for (const [path, contents] of next) {
+    if (!hasSameContents(running.files.get(path), contents)) {
+      await instance.fs.mkdir(path.split('/').slice(0, -1).join('/') || '.', { recursive: true });
+      await instance.fs.writeFile(path, contents);
+      changed += 1;
+    }
+  }
+  running = { ...running, files: next };
+  return { url: running.url, changed };
+}
+
+/** `mount` decodes bytes as windows-1252, which damages images, so they are written again afterwards. */
+async function writeBinaryFiles(container: WebContainer, tree: FileSystemTree) {
+  const images = flattenTree(tree).filter(([, contents]) => typeof contents !== 'string');
+  await Promise.all(images.map(([path, contents]) => container.fs.writeFile(path, contents)));
+}
 
 async function getWebContainer() {
   if (instance) {
@@ -43,7 +89,7 @@ async function getWebContainer() {
 
 function createWebContainerPackageJson(files: FileSystemTree) {
   const packageNode = files['package.json'];
-  if (!packageNode || !('file' in packageNode)) {
+  if (!packageNode || !('file' in packageNode) || typeof packageNode.file.contents !== 'string') {
     return files;
   }
 
@@ -75,8 +121,18 @@ function createWebContainerPackageJson(files: FileSystemTree) {
   }
 }
 
+/** The sandbox has no database, so the preview keeps records in memory and starts with the sample data. */
 function injectPrismaMock(files: FileSystemTree) {
+  const srcNode = files.src;
+  const contentNode = srcNode && 'directory' in srcNode ? srcNode.directory.content : undefined;
+  const hasSamples = Boolean(contentNode && 'directory' in contentNode && contentNode.directory['sample-data.ts']);
   const mockContent = `
+${
+  hasSamples
+    ? "import { sampleData } from '@/content/sample-data';"
+    : 'const sampleData: Record<string, Array<Record<string, unknown>>> = {};'
+}
+
 type MockArgs = Record<string, any> | undefined;
 type MockRow = Record<string, any>;
 
@@ -106,7 +162,11 @@ function cloneValue<T>(value: T): T {
 
 function getCollection(modelName: string) {
   if (!store.records[modelName]) {
-    store.records[modelName] = [];
+    const start = Date.now();
+    store.records[modelName] = (sampleData[modelName] ?? []).map((record, index) => {
+      const createdAt = new Date(start - index * 86_400_000).toISOString();
+      return { ...record, createdAt, updatedAt: createdAt };
+    });
   }
 
   return store.records[modelName];
@@ -114,7 +174,7 @@ function getCollection(modelName: string) {
 
 function nextId(modelName: string) {
   store.counters[modelName] = (store.counters[modelName] ?? 0) + 1;
-  return modelName.toLowerCase() + '-' + store.counters[modelName];
+  return modelName.toLowerCase() + '-new-' + store.counters[modelName];
 }
 
 function getWhereArgs(args: MockArgs) {
@@ -243,7 +303,6 @@ function createModel(modelName: string) {
     {
       get(_target, methodName) {
         return async (args: MockArgs) => {
-          console.log('[Mock DB]', modelName + '.' + String(methodName), args || '');
           const collection = getCollection(modelName);
 
           switch (methodName) {
@@ -335,8 +394,9 @@ export { prisma };
 export default prisma;
 `;
 
-  const srcNode = files.src;
   if (srcNode && 'directory' in srcNode) {
+    // The sandbox is private and has no password to check.
+    delete srcNode.directory['middleware.ts'];
     if (!srcNode.directory.lib || !('directory' in srcNode.directory.lib)) {
       srcNode.directory.lib = { directory: {} };
     }
@@ -411,15 +471,26 @@ export async function runInWebContainer(
 
   try {
     throwIfAborted();
+    const preparedTree = injectPrismaMock(createWebContainerPackageJson(fileSystemTree));
+    const update = await updateRunningPreview(preparedTree).catch(() => null);
+    if (update) {
+      log(`Updated ${update.changed} files in the running preview.`);
+      callbacks.onStatus?.('ready');
+      callbacks.onUrl?.(update.url);
+      return { url: update.url, teardown: teardownWebContainer };
+    }
+    if (instance) {
+      await teardownWebContainer();
+    }
+
     callbacks.onStatus?.('booting');
     log('Booting WebContainer...');
     const container = await waitForAbort(getWebContainer());
 
     throwIfAborted();
     callbacks.onStatus?.('mounting');
-    let preparedTree = createWebContainerPackageJson(fileSystemTree);
-    preparedTree = injectPrismaMock(preparedTree);
     await waitForAbort(container.mount(preparedTree));
+    await waitForAbort(writeBinaryFiles(container, preparedTree));
     log('Mounted project files.');
 
     throwIfAborted();
@@ -456,8 +527,8 @@ export async function runInWebContainer(
 
     const url = await waitForAbort(new Promise<string>((resolve, reject) => {
       const timeout = window.setTimeout(() => {
-        reject(new Error('Dev server failed to start within 60 seconds.'));
-      }, 60_000);
+        reject(new Error('Dev server failed to start within 120 seconds.'));
+      }, 120_000);
 
       container.on('server-ready', (_port, serverUrl) => {
         window.clearTimeout(timeout);
@@ -465,17 +536,11 @@ export async function runInWebContainer(
       });
     }));
 
+    running = { url, files: new Map(flattenTree(preparedTree)) };
     callbacks.onStatus?.('ready');
     callbacks.onUrl?.(url);
 
-    return {
-      url,
-      teardown: async () => {
-        try {
-          devProcess?.kill();
-        } catch {}
-      },
-    };
+    return { url, teardown: teardownWebContainer };
   } catch (error) {
     stopProcesses();
     if (isAbortError(error) || options.signal?.aborted) {
@@ -489,6 +554,7 @@ export async function runInWebContainer(
 }
 
 export async function teardownWebContainer() {
+  running = null;
   if (instance) {
     instance.teardown();
     instance = null;

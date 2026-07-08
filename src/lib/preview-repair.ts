@@ -1,3 +1,4 @@
+import { isImageFile } from '@/builder/project-files';
 import { Blueprint } from '@/validators/blueprint.validator';
 
 export interface PreviewRepairFile {
@@ -32,7 +33,7 @@ export async function requestPreviewRepair(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      files,
+      files: files.filter((file) => !isImageFile(file)),
       blueprint,
       logs: logs.slice(-160),
       error,
@@ -50,7 +51,7 @@ export async function requestPreviewRepair(
   }
 
   return {
-    files: payload.files,
+    files: [...payload.files, ...files.filter(isImageFile)],
     repairedPaths: payload.repairedPaths ?? [],
     warnings: payload.warnings ?? [],
   };

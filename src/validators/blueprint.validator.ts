@@ -1,4 +1,6 @@
 import { aiLogger } from '@/ai/logger';
+import { parseBrandBrief, parseSiteSpec } from '@/generator/site/parse';
+import { SITE_TYPES, type BrandBrief, type SiteSpec, type SiteType } from '@/generator/site/types';
 import { normalizeGeneratedRoute } from '@/lib/generated-route';
 
 export interface BlueprintFeature {
@@ -12,11 +14,15 @@ export interface BlueprintField {
   type: 'string' | 'number' | 'boolean' | 'date' | 'relation';
   required: boolean;
   relation?: string;
+  /** Label shown in the generated dashboard, in the language of the site. */
+  label?: string;
 }
 
 export interface BlueprintDataModel {
   name: string;
   fields: BlueprintField[];
+  /** Plural label shown in the generated dashboard. */
+  label?: string;
 }
 
 export interface BlueprintApiEndpoint {
@@ -31,6 +37,8 @@ export interface BlueprintPage {
   route: string;
   description: string;
   components: string[];
+  /** Public website page or private dashboard page. */
+  kind?: 'content' | 'app';
 }
 
 export interface BlueprintTechStack {
@@ -49,6 +57,10 @@ export interface Blueprint {
   apiEndpoints: BlueprintApiEndpoint[];
   pages: BlueprintPage[];
   techStack: BlueprintTechStack;
+  siteType?: SiteType;
+  brand?: BrandBrief;
+  /** The designed website: theme, copy, and imagery. Follow-up edits build on it. */
+  site?: SiteSpec;
 }
 
 export interface BlueprintValidationResult {
@@ -106,7 +118,7 @@ export function validateBlueprint(parsed: unknown): BlueprintValidationResult {
   const dataModels = validateDataModels(raw.dataModels, warnings);
   const apiEndpoints = validateApiEndpoints(raw.apiEndpoints, warnings);
   const pages = validatePages(raw.pages, warnings);
-  const techStack = validateTechStack(raw.techStack, warnings);
+  const techStack = validateTechStack(raw.techStack);
 
   wasRepaired =
     wasRepaired ||
@@ -118,15 +130,15 @@ export function validateBlueprint(parsed: unknown): BlueprintValidationResult {
   if (dataModels.items.length === 0) {
     errors.push('Blueprint must have at least 1 data model.');
   }
-  if (apiEndpoints.items.length === 0) {
-    errors.push('Blueprint must have at least 1 API endpoint.');
-  }
   if (pages.items.length === 0) {
     errors.push('Blueprint must have at least 1 page.');
   }
 
   const isValid = errors.length === 0;
-  const blueprint = isValid
+  const siteType = SITE_TYPES.find((type) => type === raw.siteType);
+  const brand = parseBrandBrief(raw.brand);
+  const site = parseSiteSpec(raw.site);
+  const blueprint: Blueprint | null = isValid
     ? {
         projectName,
         description,
@@ -136,6 +148,9 @@ export function validateBlueprint(parsed: unknown): BlueprintValidationResult {
         apiEndpoints: apiEndpoints.items,
         pages: pages.items,
         techStack,
+        ...(siteType && { siteType }),
+        ...(brand && { brand }),
+        ...(site && { site }),
       }
     : null;
 
@@ -245,7 +260,8 @@ function validateDataModels(raw: unknown, warnings: string[]) {
       repaired = true;
     }
 
-    items.push({ name, fields: fieldsResult.items });
+    const label = validateString(model.label);
+    items.push({ name, fields: fieldsResult.items, ...(label && { label }) });
     repaired = repaired || fieldsResult.repaired;
   });
 
@@ -289,6 +305,10 @@ function validateFields(raw: unknown, modelIndex: number, warnings: string[]) {
       type: type as BlueprintField['type'],
       required: typeof field.required === 'boolean' ? field.required : true,
     };
+    const label = validateString(field.label);
+    if (label) {
+      item.label = label;
+    }
 
     if (type === 'relation' && typeof field.relation === 'string' && field.relation.trim()) {
       item.relation = toPascalCase(field.relation.trim());
@@ -303,8 +323,7 @@ function validateFields(raw: unknown, modelIndex: number, warnings: string[]) {
 function validateApiEndpoints(raw: unknown, warnings: string[]) {
   let repaired = false;
   if (!Array.isArray(raw)) {
-    warnings.push('apiEndpoints is not an array - defaulting to empty.');
-    return { items: [] as BlueprintApiEndpoint[], repaired: true };
+    return { items: [] as BlueprintApiEndpoint[], repaired: false };
   }
 
   const items: BlueprintApiEndpoint[] = [];
@@ -410,6 +429,7 @@ function validatePages(raw: unknown, warnings: string[]) {
       route,
       description: validateString(page.description) ?? name,
       components: components.length > 0 ? components : [`${toPascalCase(name)}View`],
+      ...((page.kind === 'content' || page.kind === 'app') && { kind: page.kind }),
     });
   });
 
@@ -427,7 +447,7 @@ function validatePages(raw: unknown, warnings: string[]) {
   return { items, repaired };
 }
 
-function validateTechStack(raw: unknown, warnings: string[]): BlueprintTechStack {
+function validateTechStack(raw: unknown): BlueprintTechStack {
   const defaults: BlueprintTechStack = {
     frontend: 'Next.js + Tailwind CSS',
     backend: 'Next.js API Routes',
@@ -436,7 +456,6 @@ function validateTechStack(raw: unknown, warnings: string[]): BlueprintTechStack
   };
 
   if (!raw || typeof raw !== 'object') {
-    warnings.push('techStack missing - using defaults.');
     return defaults;
   }
 

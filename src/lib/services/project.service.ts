@@ -91,9 +91,7 @@ export class ProjectService {
         where: { id: projectId },
         data: {
           name: blueprint.projectName,
-          displayName: blueprint.projectName
-            .replace(/-/g, ' ')
-            .replace(/\b\w/g, (char) => char.toUpperCase()),
+          displayName: blueprint.site?.content.name ?? blueprint.projectName,
           description: blueprint.description,
           status: 'GENERATED',
           totalFiles: generationResult.stats.totalFiles,
@@ -142,6 +140,20 @@ export class ProjectService {
           source: string;
         }> | undefined) ?? null,
     };
+  }
+
+  /** Design directions of the user's latest projects, so the next one can look different. */
+  static async listRecentDirections(userId: string) {
+    const blueprints = await prisma.blueprint.findMany({
+      where: { project: { userId } },
+      orderBy: { createdAt: 'desc' },
+      take: 3,
+      select: { data: true },
+    });
+    return blueprints.flatMap(({ data }) => {
+      const direction = (data as unknown as Partial<BlueprintType>).site?.theme.direction;
+      return direction ? [direction] : [];
+    });
   }
 
   static async listForUser(

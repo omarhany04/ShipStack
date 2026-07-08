@@ -1,31 +1,9 @@
-import { Blueprint } from '@/validators/blueprint.validator';
-
 export interface GeneratedFile {
   path: string;
+  /** Text, or a data URL for images. */
   content: string;
   source: 'template' | 'ai' | 'hybrid';
   description?: string;
-}
-
-export interface GenerationContext {
-  blueprint: Blueprint;
-  projectRoot: string;
-  files: GeneratedFile[];
-  warnings: string[];
-  currentStage: GenerationStage;
-}
-
-export enum GenerationStage {
-  CONFIG = 'config',
-  DATABASE = 'database',
-  FRONTEND_LAYOUT = 'frontend_layout',
-  FRONTEND_PAGES = 'frontend_pages',
-  FRONTEND_COMPONENTS = 'frontend_components',
-  BACKEND_API = 'backend_api',
-  BACKEND_LIB = 'backend_lib',
-  STYLES = 'styles',
-  AI_ENHANCEMENT = 'ai_enhancement',
-  COMPLETE = 'complete',
 }
 
 export interface GenerationResult {
@@ -43,26 +21,4 @@ export interface GenerationStats {
   hybridGenerated: number;
   totalSizeBytes: number;
   totalLatencyMs: number;
-  stages: Record<string, number>;
-}
-
-export interface GenerationProgress {
-  stage: GenerationStage;
-  stageIndex: number;
-  totalStages: number;
-  filesGenerated: number;
-  message: string;
-}
-
-export type ProgressCallback = (progress: GenerationProgress) => void;
-
-export interface PrismaFieldDef {
-  name: string;
-  prismaType: string;
-  attributes: string[];
-}
-
-export interface PrismaModelDef {
-  name: string;
-  fields: PrismaFieldDef[];
 }

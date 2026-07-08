@@ -1,244 +1,119 @@
 import { aiLogger } from '@/ai/logger';
 import { aiOrchestrator } from '@/ai/orchestrator';
-import { buildBlueprintPrompt, buildBlueprintRefinementPrompt } from '@/ai/prompts';
+import { buildBlueprintPrompt } from '@/ai/prompts';
 import { AIOrchestrationError, AITask } from '@/ai/types';
-import { validateBlueprint, Blueprint, BlueprintValidationResult } from '@/validators/blueprint.validator';
+import { validateBlueprint, type Blueprint } from '@/validators/blueprint.validator';
 import { validateUserInput } from '@/validators/input.validator';
+import { describeUploads, designSite, editSite, syncSite } from './site/designer';
+import { buildDirectionGuide } from './site/prompts';
+import type { UploadedImage } from './site/types';
 
-export interface BlueprintGenerationSuccess {
+export interface BlueprintSuccess {
   success: true;
   blueprint: Blueprint;
-  validation: BlueprintValidationResult;
-  metadata: {
-    userInput: string;
-    sanitizedInput: string;
-    generationAttempts: number;
-    totalLatencyMs: number;
-    provider: string;
-  };
+  warnings: string[];
+  provider: string;
+  /** What a follow-up request changed, in the language of the request. */
+  summary?: string;
 }
 
-export interface BlueprintGenerationFailure {
+export interface BlueprintFailure {
   success: false;
   error: string;
   details?: string[];
-  stage: 'input_validation' | 'ai_generation' | 'blueprint_validation' | 'unknown';
+  stage: 'input_validation' | 'ai_generation';
 }
 
-export type BlueprintGenerationResult =
-  | BlueprintGenerationSuccess
-  | BlueprintGenerationFailure;
+export type BlueprintResult = BlueprintSuccess | BlueprintFailure;
 
-const MAX_GENERATION_ATTEMPTS = 3;
+interface CreateOptions {
+  uploads: UploadedImage[];
+  recentDirections: string[];
+}
 
-export async function generateBlueprint(rawInput: unknown): Promise<BlueprintGenerationResult> {
-  const startedAt = Date.now();
-  const inputValidation = validateUserInput(rawInput);
+function failFromError(error: unknown, message: string): BlueprintFailure {
+  aiLogger.error(message, undefined, undefined, { error: error instanceof Error ? error.message : 'Unknown error' });
+  return {
+    success: false,
+    error: message,
+    details: [
+      error instanceof AIOrchestrationError
+        ? 'All AI models are busy or over their free limit right now. Please try again in a minute.'
+        : 'An unexpected error occurred. Please try again.',
+    ],
+    stage: 'ai_generation',
+  };
+}
 
-  if (!inputValidation.isValid) {
-    aiLogger.warn('User input validation failed', undefined, undefined, {
-      errors: inputValidation.errors,
+/** Plans and designs a new website from the user's own words and images. */
+export async function createSiteBlueprint(rawBrief: unknown, options: CreateOptions): Promise<BlueprintResult> {
+  const input = validateUserInput(rawBrief);
+  if (!input.isValid) {
+    return { success: false, error: 'Invalid input.', details: input.errors, stage: 'input_validation' };
+  }
+
+  try {
+    const brief = input.sanitized;
+    const uploads = await describeUploads(options.uploads);
+    const { prompt, systemPrompt } = buildBlueprintPrompt(brief, buildDirectionGuide(uploads, options.recentDirections));
+    const response = await aiOrchestrator.execute({
+      task: AITask.BLUEPRINT_GENERATION,
+      prompt,
+      systemPrompt,
+      temperature: 0.9,
+      maxTokens: 8192,
+      expectJson: true,
+      useCache: false,
+      validate: (parsed) => {
+        const { isValid, errors, blueprint } = validateBlueprint(parsed);
+        return !isValid ? errors.join(' ') : blueprint?.brand ? null : 'The brand is missing.';
+      },
     });
+    const plan = validateBlueprint(response.parsed).blueprint;
+    if (!plan) {
+      throw new Error('The plan did not pass validation.');
+    }
+
+    const designNotes = (response.parsed as { designNotes?: unknown }).designNotes;
+    const design = await designSite(plan, {
+      brief: typeof designNotes === 'string' && designNotes ? `${brief}\nVisual wishes: ${designNotes}` : brief,
+      uploads,
+      recentDirections: options.recentDirections,
+    });
+    return { success: true, ...design, provider: `${response.provider}/${response.model}` };
+  } catch (error) {
+    return failFromError(error, 'The website could not be generated.');
+  }
+}
+
+/** Applies a follow-up request. The current site stays as it is when no model can answer. */
+export async function editSiteBlueprint(
+  blueprint: Blueprint,
+  rawRequest: string,
+  uploads: UploadedImage[]
+): Promise<BlueprintResult> {
+  const request = rawRequest.trim().slice(0, 4000);
+  if (request.length < 4) {
     return {
       success: false,
-      error: 'Invalid input.',
-      details: inputValidation.errors,
+      error: 'Please describe the change in a few words.',
       stage: 'input_validation',
     };
   }
 
-  const sanitizedInput = inputValidation.sanitized;
-  let lastValidation: BlueprintValidationResult | null = null;
-  let lastProvider = '';
-
-  for (let attempt = 1; attempt <= MAX_GENERATION_ATTEMPTS; attempt += 1) {
-    aiLogger.info(
-      `Blueprint generation attempt ${attempt}/${MAX_GENERATION_ATTEMPTS}`,
-      undefined,
-      AITask.BLUEPRINT_GENERATION
-    );
-
-    try {
-      const { prompt, systemPrompt } = buildBlueprintGenerationPrompt(
-        sanitizedInput,
-        attempt,
-        lastValidation
-      );
-
-      const aiResponse = await aiOrchestrator.execute({
-        task: AITask.BLUEPRINT_GENERATION,
-        prompt,
-        systemPrompt,
-        temperature: attempt === 1 ? 0.7 : 0.45,
-        maxTokens: 8192,
-        expectJson: true,
-      });
-
-      lastProvider = aiResponse.provider;
-      const validation = validateBlueprint(aiResponse.parsed);
-      lastValidation = validation;
-
-      if (validation.isValid && validation.blueprint) {
-        return {
-          success: true,
-          blueprint: validation.blueprint,
-          validation,
-          metadata: {
-            userInput: typeof rawInput === 'string' ? rawInput : '',
-            sanitizedInput,
-            generationAttempts: attempt,
-            totalLatencyMs: Date.now() - startedAt,
-            provider: aiResponse.provider,
-          },
-        };
-      }
-    } catch (error) {
-      if (error instanceof AIOrchestrationError && attempt === MAX_GENERATION_ATTEMPTS) {
-        return {
-          success: false,
-          error: 'All AI providers failed to generate a blueprint.',
-          details: [error.message],
-          stage: 'ai_generation',
-        };
-      }
-
-      if (!(error instanceof AIOrchestrationError) && attempt === MAX_GENERATION_ATTEMPTS) {
-        return {
-          success: false,
-          error: 'Blueprint generation failed unexpectedly.',
-          details: [error instanceof Error ? error.message : 'Unknown error'],
-          stage: 'unknown',
-        };
-      }
-    }
+  try {
+    return { success: true, ...(await editSite(blueprint, request, await describeUploads(uploads))) };
+  } catch (error) {
+    return failFromError(error, 'The change could not be applied. Your site is unchanged.');
   }
-
-  return {
-    success: false,
-    error: 'Failed to generate a valid blueprint after multiple attempts.',
-    details: lastValidation?.errors ?? ['Unknown validation error.'],
-    stage: 'blueprint_validation',
-  };
 }
 
-export async function refineBlueprint(
-  currentBlueprint: Blueprint,
-  rawInstructions: unknown
-): Promise<BlueprintGenerationResult> {
-  const startedAt = Date.now();
-
-  if (typeof rawInstructions !== 'string' || rawInstructions.trim().length < 4) {
-    return {
-      success: false,
-      error: 'Please provide a more specific follow-up prompt.',
-      details: ['Follow-up prompt must be at least 4 characters long.'],
-      stage: 'input_validation',
-    };
+/** Rebuilds a site after its blueprint was edited by hand. */
+export async function syncSiteBlueprint(blueprint: Blueprint, recentDirections: string[]): Promise<BlueprintResult> {
+  try {
+    const design = await syncSite(blueprint, { brief: blueprint.description, recentDirections });
+    return { success: true, ...design, provider: 'blueprint-editor' };
+  } catch (error) {
+    return failFromError(error, 'The edited blueprint could not be applied.');
   }
-
-  const instructions = rawInstructions.trim();
-  let lastValidation: BlueprintValidationResult | null = null;
-
-  for (let attempt = 1; attempt <= MAX_GENERATION_ATTEMPTS; attempt += 1) {
-    aiLogger.info(
-      `Blueprint refinement attempt ${attempt}/${MAX_GENERATION_ATTEMPTS}`,
-      undefined,
-      AITask.BLUEPRINT_GENERATION
-    );
-
-    try {
-      const basePrompt = buildBlueprintRefinementPrompt(currentBlueprint, instructions);
-      const prompt =
-        attempt === 1 || !lastValidation
-          ? basePrompt.prompt
-          : appendValidationFeedback(basePrompt.prompt, lastValidation);
-
-      const aiResponse = await aiOrchestrator.execute({
-        task: AITask.BLUEPRINT_GENERATION,
-        prompt,
-        systemPrompt: basePrompt.systemPrompt,
-        temperature: attempt === 1 ? 0.55 : 0.35,
-        maxTokens: 8192,
-        expectJson: true,
-      });
-
-      const validation = validateBlueprint(aiResponse.parsed);
-      lastValidation = validation;
-
-      if (validation.isValid && validation.blueprint) {
-        return {
-          success: true,
-          blueprint: validation.blueprint,
-          validation,
-          metadata: {
-            userInput: instructions,
-            sanitizedInput: instructions,
-            generationAttempts: attempt,
-            totalLatencyMs: Date.now() - startedAt,
-            provider: aiResponse.provider,
-          },
-        };
-      }
-    } catch (error) {
-      if (error instanceof AIOrchestrationError && attempt === MAX_GENERATION_ATTEMPTS) {
-        return {
-          success: false,
-          error: 'All AI providers failed to refine the blueprint.',
-          details: [error.message],
-          stage: 'ai_generation',
-        };
-      }
-
-      if (!(error instanceof AIOrchestrationError) && attempt === MAX_GENERATION_ATTEMPTS) {
-        return {
-          success: false,
-          error: 'Blueprint refinement failed unexpectedly.',
-          details: [error instanceof Error ? error.message : 'Unknown error'],
-          stage: 'unknown',
-        };
-      }
-    }
-  }
-
-  return {
-    success: false,
-    error: 'Failed to refine the blueprint after multiple attempts.',
-    details: lastValidation?.errors ?? ['Unknown validation error.'],
-    stage: 'blueprint_validation',
-  };
-}
-
-function buildBlueprintGenerationPrompt(
-  userIdea: string,
-  attempt: number,
-  previousValidation: BlueprintValidationResult | null
-) {
-  const base = buildBlueprintPrompt(userIdea);
-  if (attempt === 1 || !previousValidation) {
-    return base;
-  }
-
-  return {
-    systemPrompt: base.systemPrompt,
-    prompt: appendValidationFeedback(base.prompt, previousValidation),
-  };
-}
-
-function appendValidationFeedback(
-  prompt: string,
-  previousValidation: BlueprintValidationResult
-) {
-  return `${prompt}
-
-IMPORTANT: A previous generation attempt failed validation. Fix the following issues:
-
-ERRORS:
-- ${previousValidation.errors.join('\n- ')}
-
-${
-  previousValidation.warnings.length > 0
-    ? `WARNINGS:\n- ${previousValidation.warnings.join('\n- ')}\n`
-    : ''
-}
-Ensure the output is ONLY valid JSON matching the exact schema.`;
 }

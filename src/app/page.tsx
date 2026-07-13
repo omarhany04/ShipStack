@@ -8,6 +8,7 @@ import { useProjectGenerator } from '@/lib/hooks/useProjectGenerator';
 import logoImage from './icon.png';
 import PromptInput from './components/PromptInput';
 import SideAmbientMotion from './components/SideAmbientMotion';
+import ThemeToggle from './components/ThemeToggle';
 import UserMenu from './components/UserMenu';
 
 const BlueprintEditor = dynamic(() => import('./components/BlueprintEditor'));
@@ -25,6 +26,7 @@ export default function HomePage() {
   const {
     state,
     generate,
+    openProject,
     refineWithPrompt,
     regenerateFromBlueprint,
     cancelGeneration,
@@ -40,6 +42,17 @@ export default function HomePage() {
   const previousStageRef = useRef(state.stage);
   const hasTabNotificationRef = useRef(false);
   const runtimeLogsRef = useRef<HTMLDivElement | null>(null);
+  const openedProjectRef = useRef(false);
+
+  useEffect(() => {
+    const projectId = new URLSearchParams(window.location.search).get('project');
+    if (projectId && !openedProjectRef.current) {
+      openedProjectRef.current = true;
+      window.history.replaceState(null, '', '/');
+      void openProject(projectId);
+    }
+  });
+
   const faviconStateRef = useRef<{
     link: HTMLLinkElement | null;
     originalHref: string;
@@ -273,11 +286,11 @@ export default function HomePage() {
 
   return (
     <div className="relative min-h-screen overflow-hidden">
-      <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[480px] bg-[radial-gradient(circle_at_top_left,_rgba(185,130,77,0.22),_transparent_30%),radial-gradient(circle_at_top_right,_rgba(83,119,153,0.18),_transparent_26%),linear-gradient(180deg,_rgba(255,255,255,0.82),_transparent)]" />
-      <div className="pointer-events-none absolute left-[-90px] top-[160px] -z-10 h-64 w-64 rounded-full bg-[rgba(185,130,77,0.18)] blur-3xl animate-float-soft" />
-      <div className="pointer-events-none absolute right-[-70px] top-[280px] -z-10 h-64 w-64 rounded-full bg-[rgba(83,119,153,0.2)] blur-3xl animate-float-soft" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[480px] bg-[radial-gradient(circle_at_top_left,_rgba(185,130,77,0.22),_transparent_30%),radial-gradient(circle_at_top_right,_rgba(83,119,153,0.18),_transparent_26%),linear-gradient(180deg,_rgba(255,255,255,0.82),_transparent)] dark:bg-[radial-gradient(circle_at_top_left,_rgba(251,146,60,0.16),_transparent_30%),radial-gradient(circle_at_top_right,_rgba(90,165,255,0.14),_transparent_26%),linear-gradient(180deg,_rgba(10,14,26,0.65),_transparent)]" />
+      <div className="pointer-events-none absolute left-[-90px] top-[160px] -z-10 h-64 w-64 rounded-full bg-[rgba(185,130,77,0.18)] blur-3xl animate-float-soft dark:bg-[rgba(251,146,60,0.14)]" />
+      <div className="pointer-events-none absolute right-[-70px] top-[280px] -z-10 h-64 w-64 rounded-full bg-[rgba(83,119,153,0.2)] blur-3xl animate-float-soft dark:bg-[rgba(90,165,255,0.16)]" />
 
-      <header className="sticky top-0 z-40 border-b border-[rgba(188,199,214,0.68)] bg-white/62 backdrop-blur-xl">
+      <header className="sticky top-0 z-40 border-b border-[rgba(188,199,214,0.68)] bg-white/62 backdrop-blur-xl dark:border-[rgba(148,163,184,0.14)] dark:bg-slate-950/50">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-4">
             <Image
@@ -290,7 +303,7 @@ export default function HomePage() {
               <p className="theme-eyebrow text-[11px] font-semibold uppercase tracking-[0.28em]">
                 ShipStack
               </p>
-              <h1 className="mt-1 text-lg font-bold text-slate-950">
+              <h1 className="mt-1 text-lg font-bold text-slate-950 dark:text-slate-50">
                 AI startup builder
               </h1>
             </div>
@@ -306,6 +319,7 @@ export default function HomePage() {
                 New project
               </button>
             ) : null}
+            <ThemeToggle />
             <UserMenu />
           </div>
         </div>
@@ -320,8 +334,8 @@ export default function HomePage() {
               <div className="max-w-4xl">
                 {user ? (
                   <div className="theme-chip-muted inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm shadow-sm backdrop-blur">
-                    <span className="font-semibold text-slate-900">Welcome back, {user.name}</span>
-                    <span className="hidden text-slate-400 sm:inline">Your workspaces are saved automatically.</span>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">Welcome back, {user.name}</span>
+                    <span className="hidden text-slate-400 sm:inline dark:text-slate-500">Your workspaces are saved automatically.</span>
                   </div>
                 ) : null}
 
@@ -329,18 +343,18 @@ export default function HomePage() {
                   Interactive AI product generation
                 </div>
 
-                <h2 className="mt-6 max-w-4xl text-balance text-[clamp(2.35rem,5.1vw,4.45rem)] font-bold tracking-[-0.045em] text-slate-950">
+                <h2 className="mt-6 max-w-4xl text-balance text-[clamp(2.35rem,5.1vw,4.45rem)] font-bold tracking-[-0.045em] text-slate-950 dark:text-slate-50">
                   Build the first version of your startup before the momentum fades
                 </h2>
 
-                <p className="mt-5 max-w-3xl text-[17px] leading-8 text-slate-600">
+                <p className="mt-5 max-w-3xl text-[17px] leading-8 text-slate-600 dark:text-slate-300">
                   Turn a plain-English idea into a blueprint, generated codebase, live preview,
                   and saved workspace, then keep refining it without leaving the flow.
                 </p>
 
               </div>
 
-              <div className="glass-panel-strong overflow-hidden rounded-[36px] border border-white/70 shadow-[0_24px_80px_rgba(15,23,42,0.08)]">
+              <div className="glass-panel-strong overflow-hidden rounded-[36px] border border-white/70 shadow-[0_24px_80px_rgba(15,23,42,0.08)] dark:border-[rgba(148,163,184,0.16)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.5)]">
                 <div className="theme-dark-panel border-b border-white/10 px-6 py-6 text-white">
                   <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#eadbcb]">
                     Launch path
@@ -351,7 +365,7 @@ export default function HomePage() {
                   </p>
                 </div>
 
-                <div className="space-y-5 bg-[rgba(251,252,253,0.88)] px-5 py-5 sm:px-6 sm:py-6">
+                <div className="space-y-5 bg-[rgba(251,252,253,0.88)] px-5 py-5 sm:px-6 sm:py-6 dark:bg-[rgba(15,23,42,0.5)]">
                   <WorkflowStep
                     index="01"
                     title="Generate the first cut"
@@ -389,10 +403,10 @@ export default function HomePage() {
             />
 
             {state.logs.length > 0 ? (
-              <div className="glass-panel mx-auto max-w-5xl overflow-hidden rounded-[28px] shadow-[0_22px_70px_rgba(15,23,42,0.08)]">
-                <div className="border-b border-slate-200 bg-white/70 px-4 py-3">
-                  <p className="text-sm font-semibold text-slate-900">Runtime activity</p>
-                  <p className="mt-1 text-xs text-slate-400">Recent orchestration and preview events</p>
+              <div className="glass-panel mx-auto max-w-5xl overflow-hidden rounded-[28px] shadow-[0_22px_70px_rgba(15,23,42,0.08)] dark:shadow-[0_22px_70px_rgba(0,0,0,0.4)]">
+                <div className="border-b border-slate-200 bg-white/70 px-4 py-3 dark:border-[rgba(148,163,184,0.14)] dark:bg-slate-900/50">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Runtime activity</p>
+                  <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">Recent orchestration and preview events</p>
                 </div>
                 <div
                   ref={runtimeLogsRef}
@@ -411,17 +425,17 @@ export default function HomePage() {
 
         {showResults && state.project ? (
           <section className="animate-fade-up space-y-6">
-            <div className="glass-panel-strong overflow-hidden rounded-[34px] shadow-[0_28px_90px_rgba(15,23,42,0.1)]">
-              <div className="border-b border-slate-200 bg-[radial-gradient(circle_at_top_left,_rgba(185,130,77,0.15),_transparent_34%),radial-gradient(circle_at_right,_rgba(83,119,153,0.12),_transparent_30%),linear-gradient(180deg,_rgba(255,255,255,0.94),_rgba(243,246,250,0.98))] px-5 py-6 sm:px-6">
+            <div className="glass-panel-strong overflow-hidden rounded-[34px] shadow-[0_28px_90px_rgba(15,23,42,0.1)] dark:shadow-[0_28px_90px_rgba(0,0,0,0.5)]">
+              <div className="border-b border-slate-200 bg-[radial-gradient(circle_at_top_left,_rgba(185,130,77,0.15),_transparent_34%),radial-gradient(circle_at_right,_rgba(83,119,153,0.12),_transparent_30%),linear-gradient(180deg,_rgba(255,255,255,0.94),_rgba(243,246,250,0.98))] px-5 py-6 sm:px-6 dark:border-[rgba(148,163,184,0.14)] dark:bg-[radial-gradient(circle_at_top_left,_rgba(251,146,60,0.1),_transparent_34%),radial-gradient(circle_at_right,_rgba(90,165,255,0.1),_transparent_30%),linear-gradient(180deg,_rgba(30,41,59,0.6),_rgba(15,23,42,0.6))]">
                 <div className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
                   <div className="max-w-3xl">
                     <div className="theme-chip-success inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.2em]">
                       Generated workspace ready
                     </div>
-                    <h3 className="mt-4 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
-                      {state.project.blueprint.projectName}
+                    <h3 className="mt-4 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl dark:text-slate-50">
+                      {state.project.blueprint.site?.content.name ?? state.project.blueprint.projectName}
                     </h3>
-                    <p className="mt-4 text-sm leading-7 text-slate-600">
+                    <p className="mt-4 text-sm leading-7 text-slate-600 dark:text-slate-300">
                       Review the live preview, explore files, inspect the generated schema, and keep refining from here.
                     </p>
                   </div>
@@ -441,7 +455,7 @@ export default function HomePage() {
                 </div>
 
                 <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                  <StatCard label="Files" value={String(state.project.stats?.totalFiles ?? 0)} helper="Generated in the latest run" />
+                  <StatCard label="Files" value={String(state.project.stats?.totalFiles ?? 0)} helper="In the current version" />
                   <StatCard
                     label="Bundle size"
                     value={
@@ -456,7 +470,7 @@ export default function HomePage() {
                     value={
                       state.project.stats?.totalLatencyMs
                         ? `${(state.project.stats.totalLatencyMs / 1000).toFixed(1)} s`
-                        : '0 s'
+                        : 'Saved'
                     }
                     helper="Time spent generating this version"
                   />
@@ -488,6 +502,8 @@ export default function HomePage() {
                 blueprint={state.project.blueprint}
                 onSubmit={refineWithPrompt}
                 isLoading={isLoading}
+                summary={state.project.summary}
+                error={state.error}
               />
               <BlueprintEditor
                 blueprint={state.project.blueprint}
@@ -528,7 +544,7 @@ function WorkflowStep({
   return (
     <div className="relative pl-16">
       {!isLast ? (
-        <span className="absolute left-[19px] top-12 h-[calc(100%-1.75rem)] w-px bg-[rgba(132,150,171,0.35)]" />
+        <span className="absolute left-[19px] top-12 h-[calc(100%-1.75rem)] w-px bg-[rgba(132,150,171,0.35)] dark:bg-[rgba(148,163,184,0.16)]" />
       ) : null}
 
       <span className="theme-icon-badge absolute left-0 top-1 inline-flex h-10 w-10 items-center justify-center rounded-2xl text-xs font-bold">
@@ -536,8 +552,8 @@ function WorkflowStep({
       </span>
 
       <div className="theme-card rounded-[26px] px-5 py-5 transition hover:-translate-y-0.5">
-        <p className="text-base font-semibold text-slate-950">{title}</p>
-        <p className="mt-2 text-sm leading-7 text-slate-500">{copy}</p>
+        <p className="text-base font-semibold text-slate-950 dark:text-slate-50">{title}</p>
+        <p className="mt-2 text-sm leading-7 text-slate-500 dark:text-slate-400">{copy}</p>
       </div>
     </div>
   );
@@ -556,9 +572,9 @@ function StatCard({
 }) {
   return (
     <div className="theme-card rounded-[24px] px-4 py-4 transition hover:-translate-y-0.5">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">{label}</p>
-      <p className={`mt-3 text-3xl font-bold ${highlight ? 'theme-link' : 'text-slate-950'}`}>{value}</p>
-      <p className="mt-2 text-sm leading-6 text-slate-500">{helper}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">{label}</p>
+      <p className={`mt-3 text-3xl font-bold ${highlight ? 'theme-link' : 'text-slate-950 dark:text-slate-50'}`}>{value}</p>
+      <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{helper}</p>
     </div>
   );
 }
@@ -577,13 +593,13 @@ function BlueprintSummary({
   };
 }) {
   return (
-    <div className="glass-panel-strong rounded-[32px] p-6 shadow-[0_24px_80px_rgba(15,23,42,0.08)]">
-      <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 md:flex-row md:items-end md:justify-between">
+    <div className="glass-panel-strong rounded-[32px] p-6 shadow-[0_24px_80px_rgba(15,23,42,0.08)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.45)]">
+      <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 md:flex-row md:items-end md:justify-between dark:border-[rgba(148,163,184,0.14)]">
         <div>
           <p className="theme-eyebrow text-xs font-semibold uppercase tracking-[0.24em]">Blueprint</p>
-          <h3 className="mt-3 text-2xl font-bold text-slate-950 sm:text-3xl">{blueprint.projectName}</h3>
+          <h3 className="mt-3 text-2xl font-bold text-slate-950 sm:text-3xl dark:text-slate-50">{blueprint.projectName}</h3>
         </div>
-        <p className="max-w-3xl text-sm leading-7 text-slate-600">{blueprint.description}</p>
+        <p className="max-w-3xl text-sm leading-7 text-slate-600 dark:text-slate-300">{blueprint.description}</p>
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-4">
@@ -615,8 +631,8 @@ function BlueprintSummary({
 function SummaryColumn({ title, items }: { title: string; items: string[] }) {
   return (
     <div className="theme-card rounded-[24px] px-4 py-4">
-      <h4 className="text-sm font-semibold text-slate-900">{title}</h4>
-      <div className="mt-3 space-y-2 text-sm text-slate-600">
+      <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h4>
+      <div className="mt-3 space-y-2 text-sm text-slate-600 dark:text-slate-300">
         {items.map((item) => (
           <p key={item}>{item}</p>
         ))}

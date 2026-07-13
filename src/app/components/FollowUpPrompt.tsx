@@ -1,12 +1,17 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import type { ImageAttachment } from '@/lib/image-upload';
 import type { Blueprint } from '@/validators/blueprint.validator';
+import ImageAttachments from './ImageAttachments';
 
 interface FollowUpPromptProps {
   blueprint: Blueprint;
-  onSubmit: (prompt: string) => void | Promise<void>;
+  onSubmit: (prompt: string, images: ImageAttachment[]) => void | Promise<void>;
   isLoading: boolean;
+  /** Result of the latest request, shown above the form. */
+  summary?: string | null;
+  error?: string | null;
 }
 
 interface SuggestedRefinement {
@@ -18,7 +23,10 @@ export default function FollowUpPrompt({
   blueprint,
   onSubmit,
   isLoading,
+  summary,
+  error,
 }: FollowUpPromptProps) {
+  const [images, setImages] = useState<ImageAttachment[]>([]);
   const [prompt, setPrompt] = useState('');
   const candidates = useMemo(() => buildProjectSpecificSuggestions(blueprint), [blueprint]);
   const blueprintSignature = useMemo(() => {
@@ -42,23 +50,32 @@ export default function FollowUpPrompt({
       return;
     }
 
-    void onSubmit(prompt.trim());
+    void onSubmit(prompt.trim(), images);
   }
 
   return (
     <section className="glass-panel rounded-[30px] p-5 shadow-[0_24px_80px_rgba(15,23,42,0.08)] sm:p-6">
-      <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-5">
+      <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-5 dark:border-[rgba(148,163,184,0.1)]">
         <div className="theme-chip inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.22em]">
           Continue prompting
         </div>
         <div>
-          <h3 className="text-2xl font-bold tracking-tight text-slate-950">
-            Ask for the next round of product changes
+          <h3 className="text-2xl font-bold tracking-tight text-slate-950 dark:text-slate-50">
+            Ask for the next change
           </h3>
-          <p className="mt-3 text-sm leading-7 text-slate-600">
-            Use plain English to refine the current project. ShipStack will update the blueprint
-            and regenerate the workspace around your latest instructions.
+          <p className="mt-3 text-sm leading-7 text-slate-600 dark:text-slate-300">
+            Describe it in your own words and in any language. Everything you do not mention stays
+            exactly as it is.
           </p>
+          {error ? (
+            <p role="alert" className="theme-status-danger mt-4 whitespace-pre-line rounded-2xl px-4 py-3 text-sm leading-6">
+              {error}
+            </p>
+          ) : summary ? (
+            <p dir="auto" className="theme-status-success mt-4 rounded-2xl px-4 py-3 text-sm leading-6">
+              {summary}
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -69,29 +86,37 @@ export default function FollowUpPrompt({
           placeholder={`Example: ${suggestion.prompt}`}
           rows={6}
           disabled={isLoading}
+          dir="auto"
           className="theme-input w-full rounded-[26px] px-4 py-4 text-sm leading-7 disabled:cursor-not-allowed disabled:opacity-60"
+        />
+
+        <ImageAttachments
+          images={images}
+          onChange={setImages}
+          disabled={isLoading}
+          hint="Attach new pictures and say where they belong."
         />
 
         <div className="theme-dark-panel rounded-[24px] px-4 py-4 text-sm text-slate-200">
           <p className="font-semibold text-white">Works best when you mention:</p>
           <div className="mt-3 grid gap-2 text-sm text-slate-300 sm:grid-cols-2">
-            <p>Specific screens or pages</p>
-            <p>New entities or data models</p>
-            <p>Design direction or visual changes</p>
-            <p>User roles, permissions, or admin needs</p>
+            <p>The page and section to change</p>
+            <p>New pages, products, or records</p>
+            <p>Colours, fonts, and overall look</p>
+            <p>Exact wording you want to see</p>
           </div>
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-slate-500">
-            The current project stays as your starting point, so you can iterate safely.
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            If a change fails, your current site stays as it is.
           </p>
           <button
             type="submit"
             disabled={!prompt.trim() || isLoading}
             className="theme-button-primary inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isLoading ? 'Applying changes...' : 'Apply follow-up prompt'}
+            {isLoading ? 'Applying changes...' : 'Apply change'}
             <ArrowGlyph />
           </button>
         </div>
@@ -102,14 +127,14 @@ export default function FollowUpPrompt({
           type="button"
           disabled={isLoading}
           onClick={() => setPrompt(suggestion.prompt)}
-          className="theme-card group flex w-full items-start justify-between gap-4 rounded-[24px] px-4 py-4 text-left transition hover:border-[rgba(83,119,153,0.34)] hover:bg-[rgba(241,246,250,0.94)] disabled:cursor-not-allowed disabled:opacity-60"
+          className="theme-card group flex w-full items-start justify-between gap-4 rounded-[24px] px-4 py-4 text-left transition hover:border-[rgba(83,119,153,0.34)] hover:bg-[rgba(241,246,250,0.94)] disabled:cursor-not-allowed disabled:opacity-60 dark:hover:border-[rgba(90,165,255,0.3)] dark:hover:bg-[rgba(15,23,42,0.6)]"
         >
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[color:var(--brand-accent-strong)]">
               Suggested next move
             </p>
-            <p className="mt-2 text-sm font-semibold text-slate-900">{suggestion.title}</p>
-            <p className="mt-2 text-sm leading-7 text-slate-500">{suggestion.prompt}</p>
+            <p className="mt-2 text-sm font-semibold text-slate-900 dark:text-slate-100">{suggestion.title}</p>
+            <p className="mt-2 text-sm leading-7 text-slate-500 dark:text-slate-400">{suggestion.prompt}</p>
           </div>
           <ArrowGlyph className="mt-1 h-4 w-4 flex-shrink-0 text-slate-300 transition group-hover:text-[color:var(--brand-accent)]" />
         </button>
@@ -119,75 +144,38 @@ export default function FollowUpPrompt({
 }
 
 function buildProjectSpecificSuggestions(blueprint: Blueprint): SuggestedRefinement[] {
-  const keyFeature = pickFeature(blueprint);
-  const keyModel = blueprint.dataModels[0]?.name ?? 'core data';
-  const secondModel = blueprint.dataModels[1]?.name ?? keyModel;
-  const keyPage = pickPage(blueprint);
-  const authEnabled = blueprint.techStack.auth.toLowerCase() !== 'none';
-  const featureFocus = toLowerLead(keyFeature.name);
-  const featureSentence = trimSentence(keyFeature.description);
-  const pageFocus = keyPage.name;
-  const pageRoute = keyPage.route;
+  const pages = blueprint.pages.filter((page) => page.kind !== 'app');
+  const page = pages.find((entry) => entry.route !== '/') ?? pages[0];
+  const pageName = page?.name ?? 'home';
+  const model = blueprint.dataModels[0];
+  const modelName = (model?.label ?? model?.name ?? 'records').toLowerCase();
 
   return [
     {
-      title: `Deepen the ${pageFocus} workflow`,
-      prompt: `Expand the ${pageFocus} experience at ${pageRoute} so it feels complete for ${featureFocus}. Add clearer states, richer actions, and a more polished flow tied to ${keyModel} data. Build in validation, empty states, and success feedback so the workflow feels production-ready.`,
+      title: 'Try a completely new look',
+      prompt: 'Redesign the site with a completely different style, but keep all the text and photos.',
     },
     {
-      title: `Turn ${keyModel} into an operator view`,
-      prompt: `Create a richer operational dashboard around ${keyModel} and ${secondModel}. Add filters, status views, bulk actions, and timeline context so the team can manage ${featureFocus} without leaving the product.`,
+      title: 'Switch to a dark theme',
+      prompt: 'Make the whole site dark, with a warmer accent colour and sharper corners.',
     },
     {
-      title: authEnabled ? 'Polish the signed-in journey' : 'Add a stronger onboarding layer',
-      prompt: authEnabled
-        ? `Make the signed-in experience more intentional after login. Add onboarding steps, role-aware navigation, and guided actions that help users get value quickly from ${featureFocus}, especially around ${pageFocus} and ${keyModel}.`
-        : `Add onboarding and account flows that help users start using the product immediately. Introduce sign-up, guided setup, and progress tracking so new users can reach the ${pageFocus} workflow faster and understand how ${keyModel} supports ${featureFocus}.`,
+      title: `Expand the ${pageName} page`,
+      prompt: `Add a photo gallery and a section with common questions to the ${pageName} page.`,
     },
     {
-      title: `Add insight loops for ${featureFocus}`,
-      prompt: `Introduce analytics and insight surfaces tailored to ${featureFocus}. Add KPI cards, trend summaries, and activity views connected to ${keyModel} so users can understand performance directly inside ${pageFocus}.`,
+      title: 'Add another page',
+      prompt: 'Add a page about our story, with how we started, how we work, and what we care about.',
     },
     {
-      title: `Make ${blueprint.projectName} feel more premium`,
-      prompt: `Upgrade the overall product experience for ${blueprint.projectName}. Refine the visual hierarchy, add more intentional storytelling around "${featureSentence}", and make ${pageFocus} feel more premium with stronger layout rhythm, trust-building details, and sharper calls to action.`,
+      title: `Keep more details in ${modelName}`,
+      prompt: `Add a status and an internal notes field to ${modelName} in the dashboard.`,
+    },
+    {
+      title: 'Sharpen the home page',
+      prompt: 'Rewrite the home page headline to be shorter and bolder, and move the strongest section up.',
     },
   ];
-}
-
-function pickFeature(blueprint: Blueprint) {
-  return (
-    blueprint.features.find((feature) => feature.priority === 'core') ??
-    blueprint.features[0] ?? {
-      name: blueprint.projectName.replace(/-/g, ' '),
-      description: blueprint.description,
-      priority: 'important' as const,
-    }
-  );
-}
-
-function pickPage(blueprint: Blueprint) {
-  return (
-    blueprint.pages.find((page) => page.route !== '/' && page.route !== '/home') ??
-    blueprint.pages[0] ?? {
-      name: 'main workspace',
-      route: '/',
-      description: blueprint.description,
-      components: [],
-    }
-  );
-}
-
-function toLowerLead(value: string) {
-  if (!value) {
-    return value;
-  }
-
-  return value.charAt(0).toLowerCase() + value.slice(1);
-}
-
-function trimSentence(value: string) {
-  return value.replace(/\.$/, '');
 }
 
 function ArrowGlyph({ className = 'h-4 w-4' }: { className?: string }) {

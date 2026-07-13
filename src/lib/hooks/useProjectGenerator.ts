@@ -2,6 +2,8 @@
 
 import { startTransition, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { buildDisplayTree, buildFileSystemTree, prepareGeneratedFiles, TreeNode } from '@/builder/file-writer';
+import { downloadProject } from '@/builder/project-files';
+import type { ImageAttachment } from '@/lib/image-upload';
 import { Blueprint } from '@/validators/blueprint.validator';
 
 export type PipelineStage =
@@ -18,10 +20,9 @@ export type PipelineStage =
 
 interface ProjectStats {
   totalFiles: number;
-  templateGenerated: number;
-  aiGenerated: number;
   totalSizeBytes: number;
-  totalLatencyMs: number;
+  /** Unknown for a project opened from the library. */
+  totalLatencyMs?: number;
 }
 
 interface ProjectFile {
@@ -34,15 +35,16 @@ interface GenerateApiResponse {
   success: boolean;
   projectId: string | null;
   blueprint: Blueprint;
+  summary: string | null;
   project: {
     files: ProjectFile[];
+    /** Paths of the attached images the site uses. The browser already has their contents. */
+    images: string[];
     stats: ProjectStats;
     warnings: string[];
-    errors: string[];
   };
   metadata: {
     provider?: string;
-    generation: ProjectStats;
   };
   error?: string;
   details?: string[];
@@ -55,6 +57,8 @@ export interface GeneratedProject {
   displayTree: TreeNode | null;
   stats: ProjectStats | null;
   warnings: string[];
+  /** What the latest follow-up request changed. */
+  summary: string | null;
 }
 
 export interface PipelineState {
@@ -81,15 +85,15 @@ const STAGE_PROGRESS: Record<PipelineStage, number> = {
 };
 
 const STAGE_MESSAGES: Record<PipelineStage, string> = {
-  idle: 'Describe your app idea to begin',
+  idle: 'Describe your website to begin',
   validating: 'Validating your input...',
-  generating_blueprint: 'Designing a structured blueprint...',
+  generating_blueprint: 'Planning, writing, and designing your site...',
   generating_code: 'Generating the application files...',
   building: 'Assembling the project...',
   preview_booting: 'Booting the preview sandbox...',
   preview_installing: 'Installing dependencies...',
   preview_starting: 'Starting the preview server...',
-  ready: 'Your app is ready',
+  ready: 'Your site is ready',
   error: 'Something went wrong',
 };
 
@@ -148,7 +152,8 @@ export function useProjectGenerator() {
     abortRef.current?.abort();
     abortRef.current = new AbortController();
 
-    if (teardownRef.current) {
+    // An edit keeps the preview running, so its changes can be applied in place.
+    if (!preserveExistingProject && teardownRef.current) {
       await teardownRef.current();
       teardownRef.current = null;
     }
@@ -166,9 +171,16 @@ export function useProjectGenerator() {
 
   async function runGeneration(
     payload: Record<string, unknown>,
-    options: RunOptions
+    options: RunOptions,
+    images: ImageAttachment[] = []
   ) {
+    const knownFiles = options.preserveExistingProject ? (state.project?.files ?? []) : [];
+    const knownImages = [
+      ...knownFiles,
+      ...images.map((image): ProjectFile => ({ path: image.path, content: image.dataUrl, source: 'template' })),
+    ];
     await prepareRun(options.preserveExistingProject);
+    let hasNewProject = false;
 
     try {
       if (options.startsWithBlueprint) {
@@ -184,14 +196,14 @@ export function useProjectGenerator() {
         throw new Error('Generation request controller was not initialized.');
       }
 
-      const response = await fetch('/api/generate?mode=full&persist=true', {
+      const response = await fetch('/api/generate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          enableAI: true,
           ...payload,
+          images: images.map(({ path, dataUrl }) => ({ path, dataUrl })),
         }),
         signal: controller.signal,
       });
@@ -208,9 +220,9 @@ export function useProjectGenerator() {
       }
 
       setStage('generating_code');
-      addLog(`Blueprint ready: ${data.blueprint.projectName}`);
+      addLog(data.summary ?? `Design ready: ${data.blueprint.site?.content.name ?? data.blueprint.projectName}`);
       if (data.metadata.provider) {
-        addLog(`Blueprint source: ${data.metadata.provider}`);
+        addLog(`Model: ${data.metadata.provider}`);
       }
       addLog(`Generated ${data.project.stats.totalFiles} files`);
 
@@ -218,7 +230,10 @@ export function useProjectGenerator() {
       addLog('Preparing file tree and preview state...');
 
       const preparedFiles = prepareGeneratedFiles(
-        data.project.files.map((file) => ({
+        [
+          ...data.project.files,
+          ...knownImages.filter((file) => data.project.images.includes(file.path)),
+        ].map((file) => ({
           path: file.path,
           content: file.content,
           source: file.source as 'template' | 'ai' | 'hybrid',
@@ -242,11 +257,14 @@ export function useProjectGenerator() {
             blueprint: data.blueprint,
             files: generatedFiles,
             displayTree,
-            stats: data.metadata.generation,
+            stats: data.project.stats,
             warnings: data.project.warnings ?? [],
+            summary: data.summary,
           },
         }));
       });
+
+      hasNewProject = true;
 
       addLog('Launching live preview...');
 
@@ -266,7 +284,6 @@ export function useProjectGenerator() {
         stage: 'ready',
         progress: 100,
         message: STAGE_MESSAGES.ready,
-        previewUrl: result.url,
       }));
     } catch (error) {
       if (isAbortError(error)) {
@@ -275,20 +292,26 @@ export function useProjectGenerator() {
 
       const message = error instanceof Error ? error.message : 'Unexpected error';
       addLog(`Error: ${message}`);
+      if (hasNewProject || options.preserveExistingProject) {
+        // A failed edit or preview must never take away the site the user already has.
+        setState((current) => ({
+          ...current,
+          stage: 'ready',
+          progress: 100,
+          message: hasNewProject ? 'Project generated (preview unavailable)' : 'Your site is unchanged',
+          error: hasNewProject ? `The live preview could not start: ${message}` : message,
+        }));
+        return;
+      }
       setError(message);
     }
   }
 
-  async function generate(idea: string) {
-    return runGeneration(
-      { idea },
-      {
-        introLog: 'Requesting blueprint from the orchestration layer...',
-      }
-    );
+  async function generate(idea: string, images: ImageAttachment[] = []) {
+    return runGeneration({ idea }, { introLog: 'Planning the pages, content, and design...' }, images);
   }
 
-  async function refineWithPrompt(prompt: string) {
+  async function refineWithPrompt(prompt: string, images: ImageAttachment[] = []) {
     if (!state.project) {
       return;
     }
@@ -300,9 +323,10 @@ export function useProjectGenerator() {
         projectId: state.project.projectId,
       },
       {
-        introLog: 'Applying your follow-up prompt to the current blueprint...',
+        introLog: 'Applying your change to the current site...',
         preserveExistingProject: true,
-      }
+      },
+      images
     );
   }
 
@@ -330,41 +354,64 @@ export function useProjectGenerator() {
     }
 
     addLog('Preparing zip download...');
-    const preparedFiles = prepareGeneratedFiles(
-      state.project.files.map((file) => ({
-        path: file.path,
-        content: file.content,
-        source: file.source as 'template' | 'ai' | 'hybrid',
-      })),
-      state.project.blueprint
+    await downloadProject(
+      prepareGeneratedFiles(
+        state.project.files.map((file) => ({ ...file, source: file.source as 'template' | 'ai' | 'hybrid' })),
+        state.project.blueprint
+      ),
+      state.project.blueprint.projectName
     );
-    const files = Object.fromEntries(preparedFiles.map((file) => [file.path, file.content]));
-    const response = await fetch('/api/download', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        projectName: state.project.blueprint.projectName,
-        files,
-      }),
-    });
+    addLog('Download started.');
+  }
 
-    if (!response.ok) {
-      addLog('Download failed.');
+  /** Loads a saved project back into the builder, so it can be edited further. */
+  async function openProject(projectId: string) {
+    await prepareRun();
+    const controller = abortRef.current;
+    if (!controller) {
       return;
     }
 
-    const blob = await response.blob();
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${state.project.blueprint.projectName}.zip`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    addLog('Download started.');
+    try {
+      setStage('building', 'Opening your saved project...');
+      const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}`, { signal: controller.signal });
+      const data = (await response.json().catch(() => null)) as {
+        success: boolean;
+        error?: string;
+        blueprint?: Blueprint | null;
+        files?: ProjectFile[] | null;
+      } | null;
+      if (!data?.success || !data.blueprint || !data.files?.length) {
+        throw new Error(data?.error ?? 'This project has no saved design to continue from.');
+      }
+
+      const { blueprint } = data;
+      const files = prepareGeneratedFiles(
+        data.files.map((file) => ({ ...file, source: file.source as 'template' | 'ai' | 'hybrid' })),
+        blueprint
+      );
+      setState((current) => ({
+        ...current,
+        project: {
+          projectId,
+          blueprint,
+          files,
+          displayTree: buildDisplayTree(files, blueprint),
+          stats: {
+            totalFiles: files.length,
+            totalSizeBytes: files.reduce((total, file) => total + file.content.length, 0),
+          },
+          warnings: [],
+          summary: null,
+        },
+      }));
+      const result = await runPreview(files, blueprint, setStage, addLog, setState, controller.signal);
+      teardownRef.current = result.teardown;
+    } catch (error) {
+      if (!isAbortError(error)) {
+        setError(error instanceof Error ? error.message : 'The project could not be opened.');
+      }
+    }
   }
 
   async function reset() {
@@ -522,7 +569,6 @@ export function useProjectGenerator() {
         stage: 'ready',
         progress: 100,
         message: STAGE_MESSAGES.ready,
-        previewUrl: result.url,
       }));
     } catch (error) {
       if (isAbortError(error)) {
@@ -545,6 +591,7 @@ export function useProjectGenerator() {
   return {
     state,
     generate,
+    openProject,
     refineWithPrompt,
     regenerateFromBlueprint,
     cancelGeneration,
@@ -591,9 +638,10 @@ async function runPreview(
           addLog(message);
         },
         onUrl(url) {
+          // The query makes the frame reload after an edit, as the address itself does not change.
           setState((current) => ({
             ...current,
-            previewUrl: url,
+            previewUrl: `${url.replace(/\/$/, '')}/?v=${Date.now().toString(36)}`,
           }));
         },
         onError(message) {
@@ -632,18 +680,16 @@ async function runPreview(
         { aggressive: true }
       );
 
-      if (!repairResult) {
-        setState((current) => ({
-          ...current,
-          stage: 'ready',
-          progress: 100,
-          message: 'Project generated (preview unavailable)',
-        }));
-        throw error;
-      }
-
       if (signal.aborted) {
         throw createAbortError();
+      }
+
+      if (!repairResult) {
+        // The files are fine, so the sandbox itself failed. Starting it again usually helps.
+        addLog('Restarting the preview sandbox...');
+        recentLogs = [];
+        lastErrorMessage = '';
+        continue;
       }
 
       currentFiles = repairResult.files;

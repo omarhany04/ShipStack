@@ -5,6 +5,7 @@ import DownloadButton from './DownloadButton';
 import PreviewPanel from './PreviewPanel';
 import ProjectDatabasePanel from './ProjectDatabasePanel';
 import { prepareGeneratedFiles } from '@/builder/file-writer';
+import { downloadProject } from '@/builder/project-files';
 
 export interface SavedProjectFile {
   path: string;
@@ -164,30 +165,8 @@ export default function SavedProjectWorkspace({
     };
   }, [normalizedFiles, previewContext]);
 
-  async function handleDownload() {
-    const payload = Object.fromEntries(normalizedFiles.map((file) => [file.path, file.content]));
-    const response = await fetch('/api/download', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        projectName,
-        files: payload,
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error('Failed to prepare download.');
-    }
-
-    const blob = await response.blob();
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${projectName}.zip`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  function handleDownload() {
+    return downloadProject(normalizedFiles, projectName);
   }
 
   return (
@@ -198,13 +177,23 @@ export default function SavedProjectWorkspace({
             <p className="theme-eyebrow text-xs font-semibold uppercase tracking-[0.24em]">
               Saved Project
             </p>
-            <h1 className="mt-3 text-4xl font-bold tracking-tight text-slate-950">
+            <h1 className="mt-3 text-4xl font-bold tracking-tight text-slate-950 dark:text-slate-50">
               {displayName}
             </h1>
-            <p className="mt-4 text-sm leading-7 text-slate-600">{description}</p>
+            <p className="mt-4 text-sm leading-7 text-slate-600 dark:text-slate-300">{description}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            {blueprint && files.length > 0 ? (
+              // A full page load, because the builder needs its own preview sandbox.
+              // eslint-disable-next-line @next/next/no-html-link-for-pages
+              <a
+                href={`/?project=${encodeURIComponent(projectId)}`}
+                className="theme-button-secondary inline-flex rounded-full px-5 py-3 text-sm font-semibold transition hover:-translate-y-0.5"
+              >
+                Continue editing
+              </a>
+            ) : null}
             <ProjectDatabasePanel
               projectName={projectName}
               blueprint={blueprint}
@@ -238,14 +227,14 @@ export default function SavedProjectWorkspace({
 
       {blueprint ? (
         <section className="glass-panel-strong rounded-[34px] p-6 shadow-[0_24px_80px_rgba(15,23,42,0.08)] sm:p-8">
-          <div className="flex flex-col gap-3 border-b border-slate-200 pb-5 md:flex-row md:items-end md:justify-between">
+          <div className="flex flex-col gap-3 border-b border-slate-200 pb-5 md:flex-row md:items-end md:justify-between dark:border-[rgba(148,163,184,0.1)]">
             <div>
               <p className="theme-eyebrow text-xs font-semibold uppercase tracking-[0.24em]">
                 Blueprint Snapshot
               </p>
-              <h2 className="mt-2 text-2xl font-bold text-slate-950">{blueprint.projectName}</h2>
+              <h2 className="mt-2 text-2xl font-bold text-slate-950 dark:text-slate-50">{blueprint.projectName}</h2>
             </div>
-            <p className="max-w-3xl text-sm leading-7 text-slate-600">{blueprint.description}</p>
+            <p className="max-w-3xl text-sm leading-7 text-slate-600 dark:text-slate-300">{blueprint.description}</p>
           </div>
 
           <div className="mt-6 grid gap-6 lg:grid-cols-4">
@@ -272,9 +261,9 @@ export default function SavedProjectWorkspace({
           </div>
         </section>
       ) : (
-        <section className="glass-panel rounded-[32px] border border-dashed border-slate-300 px-6 py-10 text-center">
-          <p className="text-lg font-semibold text-slate-900">No blueprint stored for this project</p>
-          <p className="mt-3 text-sm leading-7 text-slate-500">
+        <section className="glass-panel rounded-[32px] border border-dashed border-slate-300 px-6 py-10 text-center dark:border-slate-700">
+          <p className="text-lg font-semibold text-slate-900 dark:text-slate-100">No blueprint stored for this project</p>
+          <p className="mt-3 text-sm leading-7 text-slate-500 dark:text-slate-400">
             The files are still available, but this project does not currently have a persisted blueprint snapshot.
           </p>
         </section>
@@ -336,9 +325,9 @@ function StatCard({
 }) {
   return (
     <div className="theme-card rounded-[26px] px-5 py-5">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">{label}</p>
-      <p className="mt-3 text-3xl font-bold text-slate-950">{value}</p>
-      <p className="mt-2 text-sm leading-6 text-slate-500">{helper}</p>
+      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">{label}</p>
+      <p className="mt-3 text-3xl font-bold text-slate-950 dark:text-slate-50">{value}</p>
+      <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{helper}</p>
     </div>
   );
 }
@@ -346,8 +335,8 @@ function StatCard({
 function SummaryColumn({ title, items }: { title: string; items: string[] }) {
   return (
     <div className="theme-card rounded-[24px] px-4 py-4">
-      <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-      <div className="mt-3 space-y-2 text-sm text-slate-600">
+      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
+      <div className="mt-3 space-y-2 text-sm text-slate-600 dark:text-slate-300">
         {items.map((item) => (
           <p key={item}>{item}</p>
         ))}

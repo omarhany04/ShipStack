@@ -2,46 +2,49 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { BUILDER_SCROLL_TARGET, consumeBuilderScrollTarget } from '@/lib/builder-scroll';
+import type { ImageAttachment } from '@/lib/image-upload';
+import ImageAttachments from './ImageAttachments';
 
 interface PromptInputProps {
-  onSubmit: (idea: string) => void | Promise<void>;
+  onSubmit: (idea: string, images: ImageAttachment[]) => void | Promise<void>;
   isLoading: boolean;
   disabled?: boolean;
 }
 
 const EXAMPLE_IDEAS = [
   {
-    title: 'Operations-heavy SaaS',
+    title: 'Independent hotel',
     prompt:
-      'A field service platform for home repair companies with job scheduling, technician dispatch, route optimization, invoicing, and customer updates.',
+      'A website for a 12-room hotel in a restored townhouse in Lisbon, with rooms and rates, the rooftop breakfast, a neighbourhood guide, and booking requests. Calm, elegant, dark green.',
   },
   {
-    title: 'Marketplace workflow',
+    title: 'Online store',
     prompt:
-      'A B2B marketplace for office suppliers with vendor onboarding, bulk pricing, approvals, recurring reorders, and buyer analytics.',
+      'An online store for a small ceramics studio selling tableware and vases. Show the collections with prices, how each piece is made, care instructions, and a cart. Warm and handmade, but modern.',
   },
   {
-    title: 'Client portal product',
+    title: 'Clinic',
     prompt:
-      'A freelancer CRM with proposals, invoices, client portals, lead tracking, reminders, and project status dashboards.',
+      'A website for a family dental clinic with treatments and price ranges, what happens on a first visit, answers for anxious patients, and appointment requests. Clean, bright, and reassuring.',
   },
   {
-    title: 'Creator subscription app',
+    title: 'Software product',
     prompt:
-      'A subscription platform for fitness creators with programs, progress tracking, community posts, billing, and admin reporting.',
+      'A website for a scheduling app for cleaning companies, with features, pricing plans, how it works, and a demo request form. The dashboard should manage clients, jobs, and staff.',
   },
 ] as const;
 
 const OUTPUT_PREVIEWS = [
-  'Structured blueprint with features, pages, APIs, and data models',
-  'Generated Next.js project with files, preview, and mobile mode',
-  'Saved workspace with database view, downloads, and follow-up prompting',
+  'A complete multi-page site with its own design, copy, and photos',
+  'A dashboard, database, and API to manage orders, messages, and content',
+  'Live preview, follow-up changes, and the full source code to download',
 ] as const;
 
 const IDEA_CHARACTER_LIMIT = 4000;
 
 export default function PromptInput({ onSubmit, isLoading, disabled }: PromptInputProps) {
   const [idea, setIdea] = useState('');
+  const [images, setImages] = useState<ImageAttachment[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
@@ -101,7 +104,7 @@ export default function PromptInput({ onSubmit, isLoading, disabled }: PromptInp
       return;
     }
 
-    void onSubmit(idea.trim());
+    void onSubmit(idea.trim(), images);
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -120,17 +123,17 @@ export default function PromptInput({ onSubmit, isLoading, disabled }: PromptInp
           onSubmit={handleSubmit}
           className="glass-panel-strong soft-ring animate-shimmer overflow-hidden rounded-[34px] p-6 sm:p-7"
         >
-          <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-5 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-4 border-b border-slate-200/80 pb-5 sm:flex-row sm:items-end sm:justify-between dark:border-[rgba(148,163,184,0.1)]">
             <div>
               <p className="theme-eyebrow text-xs font-semibold uppercase tracking-[0.26em]">
-                Describe your product
+                Describe your website
               </p>
-              <h3 className="mt-3 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
-                Turn an idea into a working product blueprint
+              <h3 className="mt-3 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl dark:text-slate-50">
+                Turn an idea into a finished website
               </h3>
-              <p className="mt-3 max-w-3xl text-[15px] leading-8 text-slate-600">
-                Include the audience, core workflows, standout differentiators, and any must-have
-                roles or admin needs. The more concrete the prompt, the better the generated app.
+              <p className="mt-3 max-w-3xl text-[15px] leading-8 text-slate-600 dark:text-slate-300">
+                Say what the business does, who it is for, which pages you need, and the look you
+                like. Write in any language. Real details such as prices and contact info are used as given.
               </p>
             </div>
 
@@ -143,10 +146,10 @@ export default function PromptInput({ onSubmit, isLoading, disabled }: PromptInp
           <div className="theme-card-muted mt-6 rounded-[30px] p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-base font-semibold text-slate-900">Your idea</p>
-                <p className="mt-1 text-sm text-slate-400">
-                  Use <span className="font-semibold text-slate-600">Ctrl</span> +{' '}
-                  <span className="font-semibold text-slate-600">Enter</span> to generate quickly
+                <p className="text-base font-semibold text-slate-900 dark:text-slate-100">Your idea</p>
+                <p className="mt-1 text-sm text-slate-400 dark:text-slate-500">
+                  Use <span className="font-semibold text-slate-600 dark:text-slate-400">Ctrl</span> +{' '}
+                  <span className="font-semibold text-slate-600 dark:text-slate-400">Enter</span> to generate quickly
                 </p>
               </div>
               <span className="theme-chip-muted rounded-full px-3 py-1 text-[11px] font-semibold">
@@ -162,8 +165,15 @@ export default function PromptInput({ onSubmit, isLoading, disabled }: PromptInp
               rows={7}
               maxLength={IDEA_CHARACTER_LIMIT}
               disabled={isLoading || disabled}
-              placeholder="Example: A modern CRM for boutique agencies with deal tracking, proposal approvals, client portals, invoice reminders, and a leadership dashboard for pipeline health."
+              placeholder="Example: A website for a specialty coffee roastery in Cairo with our beans and prices, brewing guides, wholesale orders, and our story. Modern and warm, with a deep red."
               className="theme-input mt-5 min-h-[260px] w-full resize-none rounded-[26px] px-5 py-4 text-base leading-8 placeholder:text-slate-400"
+            />
+
+            <ImageAttachments
+              images={images}
+              onChange={setImages}
+              disabled={isLoading || disabled}
+              hint="Add photos, a logo, or a screenshot of a design you like. The site is built around them."
             />
 
             <div className="theme-dark-panel mt-5 grid gap-3 rounded-[26px] px-4 py-4 text-slate-200 md:grid-cols-3">
@@ -179,7 +189,7 @@ export default function PromptInput({ onSubmit, isLoading, disabled }: PromptInp
           </div>
 
           <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
               Want a shortcut? Use one of the quick-start prompts below and customize it before generating.
             </p>
             <button
@@ -187,7 +197,7 @@ export default function PromptInput({ onSubmit, isLoading, disabled }: PromptInp
               disabled={!idea.trim() || isLoading || disabled}
               className="theme-button-primary inline-flex items-center justify-center gap-2 rounded-full px-7 py-4 text-sm font-semibold transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {isLoading ? 'Generating project...' : 'Generate startup workspace'}
+              {isLoading ? 'Generating your site...' : 'Generate my website'}
               <ArrowGlyph />
             </button>
           </div>
@@ -199,9 +209,9 @@ export default function PromptInput({ onSubmit, isLoading, disabled }: PromptInp
               <p className="theme-eyebrow text-xs font-semibold uppercase tracking-[0.24em]">
                 Quick starts
               </p>
-              <h3 className="mt-3 text-2xl font-bold text-slate-950">Prompt ideas that produce richer projects</h3>
-              <p className="mt-2 text-sm leading-7 text-slate-500">
-                Choose one to instantly fill the main prompt, then edit it to match your exact product.
+              <h3 className="mt-3 text-2xl font-bold text-slate-950 dark:text-slate-50">Prompts to start from</h3>
+              <p className="mt-2 text-sm leading-7 text-slate-500 dark:text-slate-400">
+                Choose one to instantly fill the main prompt, then edit it to match your business.
               </p>
             </div>
             <div className="theme-icon-badge hidden h-12 w-12 items-center justify-center rounded-2xl sm:inline-flex">
@@ -216,18 +226,18 @@ export default function PromptInput({ onSubmit, isLoading, disabled }: PromptInp
                 type="button"
                 disabled={isLoading || disabled}
                 onClick={() => setIdea(example.prompt)}
-                className="theme-card group block w-full rounded-[26px] px-4 py-4 text-left transition hover:-translate-y-0.5 hover:border-[rgba(83,119,153,0.34)] hover:bg-[rgba(241,246,250,0.94)] disabled:cursor-not-allowed disabled:opacity-50"
+                className="theme-card group block w-full rounded-[26px] px-4 py-4 text-left transition hover:-translate-y-0.5 hover:border-[rgba(83,119,153,0.34)] hover:bg-[rgba(241,246,250,0.94)] disabled:cursor-not-allowed disabled:opacity-50 dark:hover:border-[rgba(90,165,255,0.3)] dark:hover:bg-[rgba(15,23,42,0.6)]"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-[rgba(83,119,153,0.1)] text-sm font-bold text-[color:var(--brand-secondary-strong)] transition group-hover:bg-white">
                       0{index + 1}
                     </span>
-                    <span className="text-sm font-semibold text-slate-900">{example.title}</span>
+                    <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">{example.title}</span>
                   </div>
                   <ArrowGlyph className="h-4 w-4 text-slate-300 transition group-hover:text-[color:var(--brand-accent)]" />
                 </div>
-                <p className="mt-3 text-sm leading-7 text-slate-500">{example.prompt}</p>
+                <p className="mt-3 text-sm leading-7 text-slate-500 dark:text-slate-400">{example.prompt}</p>
               </button>
             ))}
           </div>

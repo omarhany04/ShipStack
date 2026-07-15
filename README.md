@@ -1,17 +1,28 @@
 # ShipStack
 
-ShipStack is an AI startup builder that turns a plain-English product idea into a structured blueprint, a generated Next.js codebase, a live WebContainer preview, downloadable project files, and a saved workspace you can reopen later.
+ShipStack is an AI website builder. Describe a business in any language, attach your own photos if you have them, and get a complete, individually designed website with a working backend: a Next.js project you can preview live, edit by prompt, reopen later, and download.
 
-It combines multi-provider AI orchestration, blueprint validation, code generation, file normalization, persistence, and in-browser preview into a single product flow.
+**Live:** [ship-stack-ai.vercel.app](https://ship-stack-ai.vercel.app)
 
 ## Highlights
 
-- Multi-step generation pipeline: prompt validation, blueprint generation, code generation, AI enhancement, file preparation, preview boot, and persistence.
-- Task-aware AI orchestration across Gemini, Groq, and OpenRouter with cache, cooldowns, retries, and fallback routing.
-- Editable blueprint workflow so a generated app can be refined without starting from scratch.
-- Saved project workspaces backed by Prisma/PostgreSQL, including generations, blueprint metadata, and usage logs.
-- In-browser live preview powered by WebContainer with preview-safe dependency rewriting and a Prisma mock layer.
-- Downloadable generated projects plus standalone preview and mobile preview modes.
+- **No two sites alike.** 14 design directions, generated colour palettes, curated font pairings, and more than 40 section layouts are combined per site. Directions used in your latest projects are skipped.
+- **Complete, not a mockup.** Every project has multiple pages, navigation, a contact form that stores inquiries, a cart for stores, a private dashboard, a REST API, a Prisma schema with seed data, SEO metadata, and a README.
+- **Your images.** Attach up to 6 photos, a logo, or a screenshot of a look you like. Vision models describe them, and the site and its colours are built around them.
+- **Edits that stay in scope.** A follow-up request becomes a patch on the stored design, so everything it does not mention stays exactly as it was.
+- **20 free models with fallbacks.** Gemini, Groq, and OpenRouter models are tried in order, with health tracking, cooldowns, and hedged requests when one is slow.
+- **Any language.** Copy is written in the language of the brief. Arabic sites are right-to-left with Arabic typefaces.
+- **Live preview** in the browser through WebContainer, on desktop and mobile frames.
+
+## How It Works
+
+The models never write application code. They make the creative decisions (positioning, copy, structure, art direction) as validated JSON, and a typed component kit turns that JSON into the project. The result always compiles, and each model call stays small enough for free tiers.
+
+1. **Plan.** The brief becomes a blueprint: brand, pages, features, and data models.
+2. **Design.** A direction, palette, and type pairing are chosen, with contrast checked in OKLCH.
+3. **Write.** Pages are written in parallel requests and validated section by section.
+4. **Render.** `site-kit/` components and the blueprint become a full Next.js project.
+5. **Edit.** Follow-up prompts return a patch that is merged into the stored design.
 
 ## Tech Stack
 
@@ -23,16 +34,6 @@ It combines multi-provider AI orchestration, blueprint validation, code generati
 | AI | Gemini, Groq, OpenRouter |
 | Preview Runtime | WebContainer |
 | Utilities | JSZip, bcryptjs, TypeScript |
-
-## Core Capabilities
-
-- Generate a product blueprint from a startup idea.
-- Validate and refine blueprint JSON before code generation.
-- Generate a full-stack project with pages, APIs, config, styles, and database files.
-- Normalize generated output so previews survive missing UI primitives, broken image URLs, and markdown-wrapped code.
-- Save generated projects to user accounts and reopen them later.
-- Preview generated apps in embedded desktop/mobile frames or a standalone preview page.
-- Download generated output as a zip archive.
 
 ## Getting Started
 
@@ -51,19 +52,13 @@ Required:
 - `DATABASE_URL`
 - `NEXTAUTH_SECRET`
 - `NEXTAUTH_URL`
-- `GEMINI_API_KEY`
-- `GROQ_API_KEY`
-- `OPENROUTER_API_KEY`
+- At least one of `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`. All three have free tiers, and each one adds fallback models.
 
 Optional:
 
-- `GOOGLE_CLIENT_ID`
-- `GOOGLE_CLIENT_SECRET`
-- `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED`
-- `GEMINI_MODEL`
-- `GROQ_MODEL`
-- `OPENROUTER_MODEL`
-- Cache / orchestrator tuning values from `.env.example`
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED` for Google sign-in. Add `<NEXTAUTH_URL>/api/auth/callback/google` as an authorised redirect URI.
+- `AI_MODEL_CHAIN` to try specific models first, for example `gemini:gemini-3.8-flash,groq:openai/gpt-oss-120b`
+- Cache and retry settings from `.env.example`
 
 ### 3. Sync the database schema
 
@@ -98,10 +93,11 @@ NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=false
 | Script | Purpose |
 | --- | --- |
 | `npm run dev` | Start the Next.js development server |
-| `npm run build` | Run `prisma generate` and build the production app |
+| `npm run build` | Pack the site kit, run `prisma generate`, and build the production app |
 | `npm run start` | Start the production server |
 | `npm run lint` | Run Next.js linting |
-| `npm run type-check` | Run TypeScript without emitting files |
+| `npm run type-check` | Type-check the app and the site kit |
+| `npm run kit:build` | Pack `site-kit/` into the generator. Run it after changing the kit |
 | `npm run db:generate` | Generate Prisma client |
 | `npm run db:push` | Push Prisma schema to the database |
 | `npm run db:seed` | Seed the database |
@@ -111,98 +107,74 @@ NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=false
 ```mermaid
 flowchart LR
     User["User"] --> UI["Next.js App Router UI"]
-    UI --> Auth["NextAuth Session Layer"]
     UI --> GenerateAPI["/api/generate"]
-    UI --> ChatAPI["/api/chat"]
     UI --> ProjectsAPI["/api/projects"]
-    UI --> DownloadAPI["/api/download"]
+    UI --> ChatAPI["/api/chat"]
+    UI --> Preview["WebContainer preview"]
+    UI --> Zip["Zip download in the browser"]
 
-    GenerateAPI --> InputValidation["Input + Blueprint Validation"]
-    InputValidation --> BlueprintGen["Blueprint Generator"]
-    BlueprintGen --> Orchestrator["AI Orchestrator"]
+    GenerateAPI --> Validation["Input + image validation"]
+    Validation --> Planner["Blueprint planner"]
+    Planner --> Designer["Site designer"]
+    Designer --> Renderer["Project renderer"]
+    Kit["site-kit/ components"] --> Renderer
 
+    Planner --> Orchestrator["AI orchestrator"]
+    Designer --> Orchestrator
+    ChatAPI --> Orchestrator
     Orchestrator --> Gemini["Gemini"]
     Orchestrator --> Groq["Groq"]
     Orchestrator --> OpenRouter["OpenRouter"]
 
-    GenerateAPI --> CodeGen["Code Generator + AI Enhancer"]
-    CodeGen --> FilePrep["Generated File Preparation"]
-    FilePrep --> Preview["WebContainer Preview"]
-    FilePrep --> DownloadAPI
-
-    GenerateAPI --> ProjectService["Project Service"]
+    Renderer --> ProjectService["Project service"]
     ProjectsAPI --> ProjectService
-    ChatAPI --> Orchestrator
-    Auth --> ProjectService
-
-    ProjectService --> Prisma["Prisma"]
-    Prisma --> DB["PostgreSQL / Supabase"]
+    ProjectService --> DB["Prisma + PostgreSQL"]
 ```
-
-ShipStack is a single Next.js application that owns both the UI and backend route handlers. The generation route coordinates validation, AI orchestration, project assembly, persistence, and preview startup.
 
 ## AI Orchestration Flow
 
 ```mermaid
 flowchart TD
-    Request["AI task request"] --> Cache{"Cache hit?"}
-    Cache -- Yes --> CachedResponse["Return cached response"]
-    Cache -- No --> Routing["Select provider order by task"]
-
-    Routing --> BlueprintTask["Blueprint generation<br/>Gemini -> Groq -> OpenRouter"]
-    Routing --> CodeTask["Code generation<br/>Groq -> Gemini -> OpenRouter"]
-    Routing --> ImproveTask["Code improvement / fix<br/>OpenRouter -> Gemini -> Groq"]
-
-    BlueprintTask --> ProviderCall["Call provider"]
-    CodeTask --> ProviderCall
-    ImproveTask --> ProviderCall
-
-    ProviderCall --> Success{"Success?"}
-    Success -- Yes --> Validate["Strip fences / parse JSON when required"]
-    Validate --> Usage["Log usage + cache response"]
-    Usage --> Return["Return normalized output"]
-
-    Success -- No --> Health["Record failure and cooldown provider"]
-    Health --> Retry["Try next provider or global backoff retry"]
-    Retry --> ProviderCall
+    Request["AI task"] --> Chain["Build the model chain for the task<br/>skip models without a key, vision, or enough tokens"]
+    Chain --> Call["Call the next healthy model"]
+    Call --> Slow{"No answer after 9 s?"}
+    Slow -- Yes --> Hedge["Start the next model alongside it"]
+    Hedge --> Valid
+    Slow -- No --> Valid{"Valid JSON that passes the task's checks?"}
+    Valid -- Yes --> Return["Return the first usable answer"]
+    Valid -- No --> Cooldown["Record the failure, cool the model down"]
+    Cooldown --> Call
 ```
 
-Provider routing is task-specific rather than random. The orchestrator caches successful responses, skips providers under cooldown, and retries globally when every ordered provider fails.
+Quality tasks (planning, copy, edits) start with the strongest models. Fast tasks (chat, image analysis) start with low-latency ones, which keeps the quality quota free. Models that a provider retires are skipped automatically.
 
 ## Request Lifecycle
 
 ```mermaid
 sequenceDiagram
-    participant User
-    participant UI as Frontend UI
+    participant UI as Browser
     participant API as /api/generate
-    participant Validator as Validators
-    participant Blueprint as Blueprint Generator
-    participant Orch as AI Orchestrator
-    participant Codegen as Code Generator
-    participant ProjectSvc as Project Service
-    participant Preview as WebContainer
+    participant AI as AI orchestrator
+    participant Site as Site designer
+    participant DB as Project service
+    participant WC as WebContainer
 
-    User->>UI: Enter startup idea
-    UI->>API: POST /api/generate?mode=full&persist=true
-    API->>Validator: Validate input or edited blueprint
-    Validator-->>API: Sanitized input / validated blueprint
-    API->>Blueprint: generateBlueprint() or refineBlueprint()
-    Blueprint->>Orch: Execute BLUEPRINT_GENERATION task
-    Orch-->>Blueprint: Blueprint response
-    Blueprint-->>API: Valid blueprint
-    API->>ProjectSvc: Create project record
-    API->>Codegen: generateFullProject(blueprint)
-    Codegen->>Orch: Execute CODE_GENERATION / CODE_IMPROVEMENT tasks
-    Orch-->>Codegen: Generated file content
-    Codegen-->>API: Files, warnings, stats
-    API->>ProjectSvc: Save blueprint + generation artifacts
-    API-->>UI: Blueprint, files, metadata
-    UI->>Preview: Mount files and boot preview
-    Preview-->>UI: Preview URL and runtime logs
+    UI->>API: brief, attached images
+    API->>AI: describe images
+    API->>AI: plan brand, pages, data models
+    API->>Site: choose direction, palette, fonts
+    par Home, inner pages, sample records
+        Site->>AI: write content as JSON
+    end
+    Site-->>API: validated design
+    API->>API: render the project
+    API->>DB: save blueprint and files
+    API-->>UI: files, blueprint
+    UI->>WC: boot live preview
+    UI->>API: follow-up request
+    API->>AI: patch for the stored design
+    API-->>UI: updated files, applied to the running preview
 ```
-
-The user sees one product flow, but several stages run underneath: validation, blueprint generation, project generation, normalization, persistence, and preview bootstrapping.
 
 ## Preview Runtime Flow
 
@@ -219,7 +191,7 @@ flowchart TD
     Ready --> Standalone["Standalone preview page"]
 ```
 
-The preview environment is intentionally lighter than production. ShipStack strips server-only dependencies such as Prisma and NextAuth from the preview package, then injects a mock Prisma layer so generated apps can boot in-browser.
+The preview runs the same project without a database. ShipStack swaps the generated Prisma client for an in-memory one filled with the site's sample records, so the dashboard and API work in the browser. Follow-up edits are written into the running preview instead of rebooting it.
 
 ## Persistence Model
 
@@ -277,48 +249,26 @@ Projects are the central unit in persistence. Each saved project can own one cur
 
 ## Project Structure
 
-```mermaid
-flowchart TD
-    Root["src"] --> App["app/"]
-    Root --> AI["ai/"]
-    Root --> Builder["builder/"]
-    Root --> Generator["generator/"]
-    Root --> Lib["lib/"]
-    Root --> Validators["validators/"]
-    Root --> Config["config/"]
-    PrismaRoot["prisma/"] --> Schema["schema.prisma"]
-
-    App --> Components["components/"]
-    App --> Api["api/"]
-    App --> Routes["route segments / pages"]
-
-    AI --> Providers["gemini.ts, groq.ts, openrouter.ts"]
-    AI --> OrchestratorFile["orchestrator.ts"]
-    AI --> Health["health.ts, cache.ts, logger.ts"]
-
-    Generator --> BlueprintFiles["blueprint.ts"]
-    Generator --> CodeGenFiles["code-generator.ts, ai-enhancer.ts"]
-    Generator --> Templates["templates/"]
-
-    Builder --> FilePrepFiles["file-writer.ts"]
-
-    Lib --> Hooks["hooks/"]
-    Lib --> AuthLib["auth/"]
-    Lib --> Services["services/"]
-    Lib --> WebContainerLib["webcontainer.ts"]
-
-    Validators --> InputValidator["input.validator.ts"]
-    Validators --> BlueprintValidator["blueprint.validator.ts"]
+```text
+site-kit/                 Components, dashboard, and API helpers shipped with every generated site
+scripts/                  Packs site-kit/ into the generator
+prisma/                   Schema of ShipStack itself
+src/
+  ai/                     Model catalog, provider clients, orchestrator, health tracking
+  app/                    Pages, UI components, and route handlers
+  builder/                File preparation and zip export
+  generator/
+    blueprint.ts          Create, edit, and sync a site
+    site/                 Design engine: directions, colour, photos, prompts, designer, renderer
+  lib/                    Auth, services, hooks, WebContainer runtime
+  validators/             Input and blueprint validation
 ```
-
-The repo is organized by responsibility: UI and API in `app`, provider integration in `ai`, generation logic in `generator`, normalization/runtime helpers in `builder`, and reusable business logic in `lib`.
 
 ## Key Routes
 
 | Route | Purpose |
 | --- | --- |
-| `POST /api/generate` | Validate input, generate blueprint, generate project files, persist results |
-| `POST /api/download` | Zip generated files for download |
+| `POST /api/generate` | Create a site, apply a follow-up request, or sync an edited blueprint |
 | `GET /api/projects` | List saved projects for the current user |
 | `GET /api/projects/[id]` | Load a saved project workspace |
 | `DELETE /api/projects/[id]` | Delete a saved project |
@@ -330,18 +280,17 @@ The repo is organized by responsibility: UI and API in `app`, provider integrati
 
 ## Architecture Decisions
 
-- Monolith by design: UI, API, auth, AI orchestration, and persistence all live inside one Next.js codebase for speed of iteration.
-- Task-specific AI routing: provider order depends on the task, not a one-size-fits-all model selection.
-- Normalize generated output before preview or persistence: ShipStack repairs missing support files, strips markdown wrappers, and replaces fragile image sources.
-- Preview is optimized for browser execution: WebContainer receives a sandbox-safe version of the generated app with mocked Prisma access.
-- Persistence stores both blueprint metadata and the latest generated files so projects can be reopened without rerunning generation.
+- **Structured output over generated code.** Models return content and design choices, and typed components render them. Free models are reliable at this, and a bad answer is rejected before it reaches the project.
+- **The design is data.** The whole site is stored in the blueprint, so edits are patches, reopening is instant, and fixes in the kit reach older sites when they are rendered again.
+- **Curated photography.** Stock photos come from a hand-reviewed, tagged library, and stock portraits are never used for named people.
+- **One Next.js application.** UI, API, auth, orchestration, and persistence share one codebase and one deployment.
 
 ## Known Constraints
 
-- Provider quotas and rate limits can change generation latency and which model handles a task.
-- The WebContainer preview is intentionally not identical to production because database and auth dependencies are reduced for in-browser execution.
-- Production deployment still requires a real PostgreSQL database plus valid AI provider credentials.
-- Generated apps may still require refinement after first output; the editable blueprint and follow-up prompt flow are part of the intended workflow.
+- Free-tier quotas affect speed. A new site usually takes 15 to 60 seconds, plus about a minute for the first preview to install.
+- The live preview needs a browser that supports WebContainer. Chromium-based browsers work best.
+- Prices, opening hours, and similar details that are missing from the brief are placeholders to review before publishing.
+- Generated stores have a cart that sends the order as an inquiry. Online payment is not included.
 
 ## Recommended Local / Deployment Setup
 

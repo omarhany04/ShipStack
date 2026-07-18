@@ -140,7 +140,7 @@ export const PHOTO_LIBRARY: Array<[tags: string, photos: string]> = [
     '1559839734-2b71ea197ec2:l 1612349317150-e413f6a5b16d:l 1594824476967-48c8b964273f:p 1622253692010-333f2da6031d:p',
   ],
   [
-    'dentist dental',
+    'dentist dental teeth clinic doctor',
     '1606811841689-23dfddce3e95:l 1588776814546-1ffcf47267a5:l 1598256989800-fe5f95da9787:l 1629909613654-28e377c37b09:l 1609840114035-3c981b782dfe:l',
   ],
   [

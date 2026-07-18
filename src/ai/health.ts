@@ -11,10 +11,12 @@ import {
 
 const RETIRED_MODEL_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 const AUTH_COOLDOWN_MS = 10 * 60 * 1000;
+const SLOW_MODEL_MS = 3 * 60 * 1000;
 
 /** Tracks cooldowns per model, because free quotas are counted per model, not per provider. */
 class ModelHealthManager {
   private states = new Map<string, ModelHealthState>();
+  private slowUntil = new Map<string, number>();
   private providerDisabledUntil = new Map<AIProvider, number>();
 
   isAvailable(ref: AIModelRef) {
@@ -28,6 +30,15 @@ class ModelHealthManager {
     );
 
     return Math.max(0, until - Date.now());
+  }
+
+  /** Remembers a model that kept a request waiting, so the next ones ask it last. */
+  recordSlow(ref: AIModelRef) {
+    this.slowUntil.set(ref.key, Date.now() + SLOW_MODEL_MS);
+  }
+
+  isSlow(ref: AIModelRef) {
+    return (this.slowUntil.get(ref.key) ?? 0) > Date.now();
   }
 
   recordSuccess(ref: AIModelRef) {

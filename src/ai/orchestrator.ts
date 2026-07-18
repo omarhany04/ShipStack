@@ -5,7 +5,7 @@ import { healthManager } from './health';
 import { parseModelJson, stripCodeFences } from './json';
 import { aiLogger } from './logger';
 import { getModelChain } from './models';
-import { groqClient, openRouterClient } from './openai-compatible';
+import { groqClient, nvidiaClient, openRouterClient } from './openai-compatible';
 import {
   AIModelRef,
   AIOrchestrationError,
@@ -20,13 +20,16 @@ import {
 const DEFAULT_DEADLINE_MS = 110_000;
 /** When a model is still silent after this long, the next one starts alongside it. */
 const HEDGE_DELAY_MS = 9_000;
-const MAX_PARALLEL_ATTEMPTS = 3;
+const MAX_PARALLEL_ATTEMPTS = 4;
+/** A model that is silent for this long moves to the back of the queue for later requests. */
+const SLOW_AFTER_MS = 25_000;
 
 class AIOrchestrator {
   private clients: Record<AIProvider, AIProviderClient> = {
     [AIProvider.GEMINI]: new GeminiClient(),
     [AIProvider.GROQ]: groqClient,
     [AIProvider.OPENROUTER]: openRouterClient,
+    [AIProvider.NVIDIA]: nvidiaClient,
   };
 
   async execute(request: AIRequest): Promise<AIResponse> {
@@ -55,7 +58,7 @@ class AIOrchestrator {
       throw new AIOrchestrationError(
         request.task,
         [],
-        'No AI model is configured for this request. Set at least one of GEMINI_API_KEY, GROQ_API_KEY, or OPENROUTER_API_KEY.'
+        'No AI model is configured for this request. Set at least one of GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, or NVIDIA_API_KEY.'
       );
     }
 
@@ -99,13 +102,13 @@ class AIOrchestrator {
    * next one starts, and the first usable answer wins.
    */
   private runChain(
-    refs: AIModelRef[],
+    candidates: AIModelRef[],
     request: AIRequest,
     deadline: number
   ): Promise<{ response: AIResponse } | { error: string }> {
     return new Promise((resolve) => {
       const controller = new AbortController();
-      let nextIndex = 0;
+      const queue = [...candidates];
       let running = 0;
       let settled = false;
       let lastError = 'time budget exceeded';
@@ -133,24 +136,25 @@ class AIOrchestrator {
           return;
         }
 
-        // Parallel requests may have found out that a model is overloaded in the meantime.
-        while (nextIndex < refs.length && !healthManager.isAvailable(refs[nextIndex])) {
-          nextIndex += 1;
-        }
+        // Parallel requests may have found out that a model is overloaded or slow in the meantime.
+        const ready = queue.filter((ref) => healthManager.isAvailable(ref));
+        const ref = ready.find((candidate) => !healthManager.isSlow(candidate)) ?? ready[0];
 
-        if (nextIndex >= refs.length) {
+        if (!ref) {
           if (running === 0) {
             finish({ error: lastError });
           }
           return;
         }
 
-        const ref = refs[nextIndex];
-        nextIndex += 1;
+        queue.splice(queue.indexOf(ref), 1);
         running += 1;
+        const slowTimer = setTimeout(() => healthManager.recordSlow(ref), SLOW_AFTER_MS);
+        controller.signal.addEventListener('abort', () => clearTimeout(slowTimer));
 
         void this.callModel(ref, request, controller.signal).then(
           (response) => {
+            clearTimeout(slowTimer);
             running -= 1;
             if (!settled) {
               healthManager.recordSuccess(ref);
@@ -162,6 +166,7 @@ class AIOrchestrator {
             }
           },
           (error) => {
+            clearTimeout(slowTimer);
             running -= 1;
             // Requests cancelled because another model answered first are not failures.
             if (settled) {

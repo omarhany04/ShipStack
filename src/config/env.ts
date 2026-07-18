@@ -11,6 +11,10 @@ interface EnvConfig {
     apiKey: string;
     baseUrl: string;
   };
+  nvidia: {
+    apiKey: string;
+    baseUrl: string;
+  };
   cache: {
     ttlMs: number;
     maxEntries: number;
@@ -69,6 +73,10 @@ export function getEnvConfig(): EnvConfig {
     openRouter: {
       apiKey: optionalEnv('OPENROUTER_API_KEY', ''),
       baseUrl: optionalEnv('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1'),
+    },
+    nvidia: {
+      apiKey: optionalEnv('NVIDIA_API_KEY', ''),
+      baseUrl: optionalEnv('NVIDIA_BASE_URL', 'https://integrate.api.nvidia.com/v1'),
     },
     cache: {
       ttlMs: numberEnv('CACHE_TTL_MS', 600_000),

@@ -9,12 +9,14 @@ import {
 } from './types';
 
 interface OpenAICompatibleOptions {
-  provider: AIProvider.GROQ | AIProvider.OPENROUTER;
+  provider: Exclude<AIProvider, AIProvider.GEMINI>;
   getConfig: () => { apiKey: string; baseUrl: string };
   headers?: Record<string, string>;
+  /** Off for endpoints where only some models accept response_format. */
+  jsonMode?: boolean;
 }
 
-/** Groq and OpenRouter both speak the OpenAI chat completions protocol. */
+/** Groq, OpenRouter, and NVIDIA all speak the OpenAI chat completions protocol. */
 export class OpenAICompatibleClient implements AIProviderClient {
   readonly provider: AIProvider;
 
@@ -51,7 +53,9 @@ export class OpenAICompatibleClient implements AIProviderClient {
         temperature: request.temperature ?? 0.7,
         max_tokens: Math.min(request.maxTokens ?? 4096, ref.maxOutputTokens ?? Infinity),
         stream: false,
-        ...(request.expectJson ? { response_format: { type: 'json_object' } } : {}),
+        ...(request.expectJson && this.options.jsonMode !== false
+          ? { response_format: { type: 'json_object' } }
+          : {}),
         ...ref.extraBody,
       },
       signal
@@ -86,4 +90,10 @@ export const openRouterClient = new OpenAICompatibleClient({
   provider: AIProvider.OPENROUTER,
   getConfig: () => getEnvConfig().openRouter,
   headers: { 'X-Title': 'ShipStack' },
+});
+
+export const nvidiaClient = new OpenAICompatibleClient({
+  provider: AIProvider.NVIDIA,
+  getConfig: () => getEnvConfig().nvidia,
+  jsonMode: false,
 });

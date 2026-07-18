@@ -17,6 +17,9 @@ interface ModelSpec {
 }
 
 const GROQ_FREE_TOKENS_PER_MINUTE = 8_000;
+/** A capped model is still worth asking when it has at least this much room to answer. */
+const MIN_USEFUL_OUTPUT_TOKENS = 4_500;
+const TOKEN_ESTIMATE_MARGIN = 300;
 
 const CATALOG: Record<AIProvider, ModelSpec[]> = {
   [AIProvider.GEMINI]: [
@@ -25,8 +28,11 @@ const CATALOG: Record<AIProvider, ModelSpec[]> = {
     { model: 'gemini-3.7-flash', timeoutMs: 75_000, vision: true },
     { model: 'gemini-3.6-flash', timeoutMs: 75_000, vision: true },
     { model: 'gemini-3.5-flash', timeoutMs: 75_000, vision: true },
+    { model: 'gemini-3-flash-preview', timeoutMs: 75_000, vision: true },
     { model: 'gemini-3.5-flash-lite', timeoutMs: 60_000, vision: true },
+    { model: 'gemini-flash-lite-latest', timeoutMs: 60_000, vision: true },
     { model: 'gemini-3.1-flash-lite', timeoutMs: 60_000, vision: true },
+    { model: 'gemini-3.1-flash-lite-preview', timeoutMs: 60_000, vision: true },
     { model: 'gemini-2.5-flash-lite', timeoutMs: 60_000, vision: true },
     { model: 'gemma-4-31b-it', timeoutMs: 75_000, vision: true, maxOutputTokens: 32_768 },
     { model: 'gemma-4-26b-a4b-it', timeoutMs: 75_000, vision: true, maxOutputTokens: 32_768 },
@@ -59,28 +65,44 @@ const CATALOG: Record<AIProvider, ModelSpec[]> = {
     { model: 'google/gemma-4-31b-it:free', timeoutMs: 90_000, vision: true },
     { model: 'google/gemma-4-26b-a4b-it:free', timeoutMs: 90_000, vision: true },
   ],
+  [AIProvider.NVIDIA]: [
+    { model: 'moonshotai/kimi-k3.1-pro', timeoutMs: 75_000 },
+    { model: 'z-ai/glm-5.3-flash', timeoutMs: 75_000 },
+    { model: 'minimaxai/minimax-m3.1-flash', timeoutMs: 75_000 },
+    { model: 'qwen/qwen4-35b-a3b', timeoutMs: 75_000 },
+    { model: 'nvidia/nemotron-3.5-super-vl-120b-a12b', timeoutMs: 75_000 },
+  ],
 };
 
 const G = AIProvider.GEMINI;
 const Q = AIProvider.GROQ;
 const O = AIProvider.OPENROUTER;
+const N = AIProvider.NVIDIA;
 
 type Route = Array<[AIProvider, string]>;
 
 /** Best writing and structure first. Used for blueprints, site copy, and edits. */
 const QUALITY_ROUTE: Route = [
   [G, 'gemini-3.8-flash'],
-  [G, 'gemini-4-hydrogen'],
   [G, 'gemini-3.6-flash'],
-  [G, 'gemini-3.7-flash'],
   [G, 'gemini-3.5-flash-lite'],
+  [N, 'moonshotai/kimi-k3.1-pro'],
+  [G, 'gemini-3-flash-preview'],
+  [G, 'gemini-flash-lite-latest'],
+  [N, 'z-ai/glm-5.3-flash'],
   [Q, 'openai/gpt-oss-120b'],
-  [G, 'gemini-3.5-flash'],
   [G, 'gemini-3.1-flash-lite'],
+  [Q, 'qwen/qwen3.8-27b'],
+  [G, 'gemini-3.5-flash'],
+  [N, 'minimaxai/minimax-m3.1-flash'],
+  [G, 'gemini-4-hydrogen'],
+  [G, 'gemini-3.7-flash'],
+  [G, 'gemini-3.1-flash-lite-preview'],
   [O, 'z-ai/glm-5.3:free'],
   [O, 'prime-intellect/intellect-4:free'],
   [G, 'gemini-2.5-flash-lite'],
-  [Q, 'qwen/qwen3.8-27b'],
+  [N, 'qwen/qwen4-35b-a3b'],
+  [N, 'nvidia/nemotron-3.5-super-vl-120b-a12b'],
   [O, 'nvidia/nemotron-3.5-super-vl:free'],
   [O, 'nvidia/nemotron-3.5-lightning:free'],
   [O, 'particle-ai/particle-1:free'],
@@ -96,6 +118,8 @@ const FAST_ROUTE: Route = [
   [Q, 'openai/gpt-oss-20b'],
   [G, 'gemini-3.1-flash-lite'],
   [G, 'gemini-3.5-flash-lite'],
+  [G, 'gemini-3.1-flash-lite-preview'],
+  [G, 'gemini-flash-lite-latest'],
   [G, 'gemini-2.5-flash-lite'],
   [Q, 'openai/gpt-oss-120b'],
   [Q, 'qwen/qwen3.8-27b'],
@@ -123,6 +147,7 @@ const API_KEY_ENV: Record<AIProvider, string> = {
   [AIProvider.GEMINI]: 'GEMINI_API_KEY',
   [AIProvider.GROQ]: 'GROQ_API_KEY',
   [AIProvider.OPENROUTER]: 'OPENROUTER_API_KEY',
+  [AIProvider.NVIDIA]: 'NVIDIA_API_KEY',
 };
 
 export function isProviderConfigured(provider: AIProvider) {
@@ -185,17 +210,26 @@ export function estimateTokens(text: string) {
   return Math.ceil((text.length - wide) / 3.6 + wide / 1.8);
 }
 
+/** Lowers the output cap so prompt and answer together stay inside the model's token budget. */
+function fitToBudget(ref: AIModelRef, promptTokens: number): AIModelRef {
+  if (!ref.maxRequestTokens) {
+    return ref;
+  }
+
+  const room = Math.max(0, ref.maxRequestTokens - promptTokens - TOKEN_ESTIMATE_MARGIN);
+  return { ...ref, maxOutputTokens: Math.min(room, ref.maxOutputTokens ?? room) };
+}
+
 export function getModelChain(request: AIRequest): AIModelRef[] {
-  const requestTokens =
-    estimateTokens(request.prompt) +
-    estimateTokens(request.systemPrompt ?? '') +
-    (request.maxTokens ?? 4096);
+  const promptTokens =
+    estimateTokens(request.prompt) + estimateTokens(request.systemPrompt ?? '');
+  const wantedTokens = request.maxTokens ?? 4096;
   const needsVision = Boolean(request.images?.length);
   const seen = new Set<string>();
 
   return [...getPreferredRoute(), ...TASK_ROUTES[request.task], ...getLegacyRoute()]
     .filter(([provider]) => isProviderConfigured(provider))
-    .map(([provider, model]) => toModelRef(provider, model))
+    .map(([provider, model]) => fitToBudget(toModelRef(provider, model), promptTokens))
     .filter((ref) => {
       if (seen.has(ref.key)) {
         return false;
@@ -206,6 +240,9 @@ export function getModelChain(request: AIRequest): AIModelRef[] {
         return false;
       }
 
-      return !ref.maxRequestTokens || requestTokens <= ref.maxRequestTokens;
+      return (
+        !ref.maxRequestTokens ||
+        (ref.maxOutputTokens ?? 0) >= Math.min(wantedTokens, MIN_USEFUL_OUTPUT_TOKENS)
+      );
     });
 }

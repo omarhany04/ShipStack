@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { isDarkTheme } from '@/generator/site/theme';
 import type { ImageAttachment } from '@/lib/image-upload';
 import type { Blueprint } from '@/validators/blueprint.validator';
 import ImageAttachments from './ImageAttachments';
@@ -148,6 +149,7 @@ function buildProjectSpecificSuggestions(blueprint: Blueprint): SuggestedRefinem
   const page = pages.find((entry) => entry.route !== '/') ?? pages[0];
   const pageName = page?.name ?? 'home';
   const model = blueprint.dataModels[0];
+  const isDark = blueprint.site ? isDarkTheme(blueprint.site.theme) : false;
   const modelName = (model?.label ?? model?.name ?? 'records').toLowerCase();
 
   return [
@@ -155,10 +157,15 @@ function buildProjectSpecificSuggestions(blueprint: Blueprint): SuggestedRefinem
       title: 'Try a completely new look',
       prompt: 'Redesign the site with a completely different style, but keep all the text and photos.',
     },
-    {
-      title: 'Switch to a dark theme',
-      prompt: 'Make the whole site dark, with a warmer accent colour and sharper corners.',
-    },
+    isDark
+      ? {
+          title: 'Switch to a light theme',
+          prompt: 'Make the whole site light and airy, with a softer accent colour.',
+        }
+      : {
+          title: 'Switch to a dark theme',
+          prompt: 'Make the whole site dark, with a warmer accent colour and sharper corners.',
+        },
     {
       title: `Expand the ${pageName} page`,
       prompt: `Add a photo gallery and a section with common questions to the ${pageName} page.`,

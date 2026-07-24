@@ -5,7 +5,7 @@ import { healthManager } from './health';
 import { parseModelJson, stripCodeFences } from './json';
 import { aiLogger } from './logger';
 import { getModelChain } from './models';
-import { groqClient, nvidiaClient, openRouterClient } from './openai-compatible';
+import { groqClient, openRouterClient, vercelGatewayClient } from './openai-compatible';
 import {
   AIModelRef,
   AIOrchestrationError,
@@ -29,7 +29,7 @@ class AIOrchestrator {
     [AIProvider.GEMINI]: new GeminiClient(),
     [AIProvider.GROQ]: groqClient,
     [AIProvider.OPENROUTER]: openRouterClient,
-    [AIProvider.NVIDIA]: nvidiaClient,
+    [AIProvider.VERCEL]: vercelGatewayClient,
   };
 
   async execute(request: AIRequest): Promise<AIResponse> {
@@ -58,7 +58,7 @@ class AIOrchestrator {
       throw new AIOrchestrationError(
         request.task,
         [],
-        'No AI model is configured for this request. Set at least one of GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, or NVIDIA_API_KEY.'
+        'No AI model is configured for this request. Set at least one of GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, or AI_GATEWAY_API_KEY.'
       );
     }
 

@@ -1,4 +1,5 @@
 import { AIModelRef, AIProvider, AIRequest, AITask } from './types';
+import { getGatewayToken } from './vercel-token';
 
 /**
  * Model catalog. Every provider retires free models regularly, so each task walks a long chain
@@ -65,44 +66,50 @@ const CATALOG: Record<AIProvider, ModelSpec[]> = {
     { model: 'google/gemma-4-31b-it:free', timeoutMs: 90_000, vision: true },
     { model: 'google/gemma-4-26b-a4b-it:free', timeoutMs: 90_000, vision: true },
   ],
-  [AIProvider.NVIDIA]: [
-    { model: 'moonshotai/kimi-k3.1-pro', timeoutMs: 75_000 },
-    { model: 'z-ai/glm-5.3-flash', timeoutMs: 75_000 },
-    { model: 'minimaxai/minimax-m3.1-flash', timeoutMs: 75_000 },
-    { model: 'qwen/qwen4-35b-a3b', timeoutMs: 75_000 },
-    { model: 'nvidia/nemotron-3.5-super-vl-120b-a12b', timeoutMs: 75_000 },
+  // Covered by the free monthly AI Gateway credit, so only models with a low token price.
+  [AIProvider.VERCEL]: [
+    { model: 'deepseek/deepseek-v4.1-flash-1214', timeoutMs: 75_000, vision: true, extraBody: { reasoning: { effort: 'none' } } },
+    { model: 'minimax/minimax-m3.1-flash', timeoutMs: 75_000, vision: true, extraBody: { reasoning: { effort: 'low' } } },
+    { model: 'openai/gpt-5-mini', timeoutMs: 75_000, vision: true, extraBody: { reasoning: { effort: 'minimal' } } },
+    { model: 'mistral/mistral-large-3', timeoutMs: 75_000, vision: true },
+    { model: 'meta/muse-glimmer-1.5', timeoutMs: 75_000, vision: true, extraBody: { reasoning: { effort: 'low' } } },
+    { model: 'tencent/hy4.1-flash', timeoutMs: 75_000, vision: true, extraBody: { reasoning: { effort: 'none' } } },
+    { model: 'alibaba/qwen3.7-flash', timeoutMs: 75_000, vision: true, extraBody: { reasoning: { effort: 'none' } } },
+    { model: 'google/gemini-2.5-flash-lite', timeoutMs: 75_000, vision: true, extraBody: { reasoning: { effort: 'none' } } },
   ],
 };
 
 const G = AIProvider.GEMINI;
 const Q = AIProvider.GROQ;
 const O = AIProvider.OPENROUTER;
-const N = AIProvider.NVIDIA;
+const V = AIProvider.VERCEL;
 
 type Route = Array<[AIProvider, string]>;
 
 /** Best writing and structure first. Used for blueprints, site copy, and edits. */
 const QUALITY_ROUTE: Route = [
   [G, 'gemini-3.8-flash'],
+  [V, 'deepseek/deepseek-v4.1-flash-1214'],
   [G, 'gemini-3.6-flash'],
   [G, 'gemini-3.5-flash-lite'],
-  [N, 'moonshotai/kimi-k3.1-pro'],
+  [V, 'minimax/minimax-m3.1-flash'],
   [G, 'gemini-3-flash-preview'],
   [G, 'gemini-flash-lite-latest'],
-  [N, 'z-ai/glm-5.3-flash'],
+  [V, 'openai/gpt-5-mini'],
   [Q, 'openai/gpt-oss-120b'],
   [G, 'gemini-3.1-flash-lite'],
+  [V, 'mistral/mistral-large-3'],
+  [V, 'meta/muse-glimmer-1.5'],
   [Q, 'qwen/qwen3.8-27b'],
   [G, 'gemini-3.5-flash'],
-  [N, 'minimaxai/minimax-m3.1-flash'],
+  [V, 'tencent/hy4.1-flash'],
+  [V, 'alibaba/qwen3.7-flash'],
   [G, 'gemini-4-hydrogen'],
   [G, 'gemini-3.7-flash'],
   [G, 'gemini-3.1-flash-lite-preview'],
   [O, 'z-ai/glm-5.3:free'],
   [O, 'prime-intellect/intellect-4:free'],
   [G, 'gemini-2.5-flash-lite'],
-  [N, 'qwen/qwen4-35b-a3b'],
-  [N, 'nvidia/nemotron-3.5-super-vl-120b-a12b'],
   [O, 'nvidia/nemotron-3.5-super-vl:free'],
   [O, 'nvidia/nemotron-3.5-lightning:free'],
   [O, 'particle-ai/particle-1:free'],
@@ -121,6 +128,7 @@ const FAST_ROUTE: Route = [
   [G, 'gemini-3.1-flash-lite-preview'],
   [G, 'gemini-flash-lite-latest'],
   [G, 'gemini-2.5-flash-lite'],
+  [V, 'google/gemini-2.5-flash-lite'],
   [Q, 'openai/gpt-oss-120b'],
   [Q, 'qwen/qwen3.8-27b'],
   [G, 'gemma-4-26b-a4b-it'],
@@ -147,10 +155,14 @@ const API_KEY_ENV: Record<AIProvider, string> = {
   [AIProvider.GEMINI]: 'GEMINI_API_KEY',
   [AIProvider.GROQ]: 'GROQ_API_KEY',
   [AIProvider.OPENROUTER]: 'OPENROUTER_API_KEY',
-  [AIProvider.NVIDIA]: 'NVIDIA_API_KEY',
+  [AIProvider.VERCEL]: 'AI_GATEWAY_API_KEY',
 };
 
 export function isProviderConfigured(provider: AIProvider) {
+  if (provider === AIProvider.VERCEL) {
+    return Boolean(getGatewayToken());
+  }
+
   return Boolean(process.env[API_KEY_ENV[provider]]?.trim());
 }
 

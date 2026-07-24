@@ -10,7 +10,7 @@ ShipStack is an AI website builder. Describe a business in any language, attach 
 - **Complete, not a mockup.** Every project has multiple pages, navigation, a contact form that stores inquiries, a cart for stores, a private dashboard, a REST API, a Prisma schema with seed data, SEO metadata, and a README.
 - **Your images.** Attach up to 6 photos, a logo, or a screenshot of a look you like. Vision models describe them, and the site and its colours are built around them.
 - **Edits that stay in scope.** A follow-up request becomes a patch on the stored design, so everything it does not mention stays exactly as it was.
-- **23 free models with fallbacks.** Gemini, Groq, and OpenRouter models are tried in order, with health tracking, cooldowns, and hedged requests when one is slow. An optional NVIDIA key adds 5 more.
+- **31 models with fallbacks, all on free tiers.** Gemini, Groq, OpenRouter, and Vercel AI Gateway models are tried in order, with health tracking, cooldowns, and hedged requests when one is slow.
 - **Any language.** Copy is written in the language of the brief. Arabic sites are right-to-left with Arabic typefaces.
 - **Live preview** in the browser through WebContainer, on desktop and mobile frames.
 
@@ -31,7 +31,7 @@ The models never write application code. They make the creative decisions (posit
 | Frontend | Next.js 14 App Router, React 18, Tailwind CSS |
 | Backend | Next.js Route Handlers, NextAuth |
 | Database | Prisma + PostgreSQL / Supabase |
-| AI | Gemini, Groq, OpenRouter, NVIDIA |
+| AI | Gemini, Groq, OpenRouter, Vercel AI Gateway |
 | Preview Runtime | WebContainer |
 | Utilities | JSZip, bcryptjs, TypeScript |
 
@@ -52,7 +52,7 @@ Required:
 - `DATABASE_URL`
 - `NEXTAUTH_SECRET`
 - `NEXTAUTH_URL`
-- At least one of `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`. All three have free tiers, and each one adds fallback models. `NVIDIA_API_KEY` is optional and works the same way.
+- At least one of `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`. All three have free tiers, and each one adds fallback models. On Vercel, AI Gateway needs no key: the deployment signs in with its own OIDC token. Elsewhere, set `AI_GATEWAY_API_KEY` to use it.
 
 Optional:
 
@@ -80,7 +80,7 @@ Open [http://localhost:3000](http://localhost:3000).
 GEMINI_API_KEY=your_gemini_api_key_here
 GROQ_API_KEY=your_groq_api_key_here
 OPENROUTER_API_KEY=your_openrouter_api_key_here
-# NVIDIA_API_KEY=your_nvidia_api_key_here
+# AI_GATEWAY_API_KEY=your_ai_gateway_key_here
 
 DATABASE_URL="postgresql://postgres.your-project-ref:your-password@aws-1-your-region.pooler.supabase.com:5432/postgres"
 
@@ -126,7 +126,7 @@ flowchart LR
     Orchestrator --> Gemini["Gemini"]
     Orchestrator --> Groq["Groq"]
     Orchestrator --> OpenRouter["OpenRouter"]
-    Orchestrator --> NVIDIA["NVIDIA (optional)"]
+    Orchestrator --> Gateway["Vercel AI Gateway"]
 
     Renderer --> ProjectService["Project service"]
     ProjectsAPI --> ProjectService

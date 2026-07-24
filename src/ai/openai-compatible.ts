@@ -1,4 +1,5 @@
 import { getEnvConfig } from '@/config/env';
+import { getGatewayToken } from './vercel-token';
 import { emptyResponseError, postJson } from './http';
 import {
   AIModelRef,
@@ -16,7 +17,7 @@ interface OpenAICompatibleOptions {
   jsonMode?: boolean;
 }
 
-/** Groq, OpenRouter, and NVIDIA all speak the OpenAI chat completions protocol. */
+/** Groq, OpenRouter, and Vercel AI Gateway all speak the OpenAI chat completions protocol. */
 export class OpenAICompatibleClient implements AIProviderClient {
   readonly provider: AIProvider;
 
@@ -92,8 +93,8 @@ export const openRouterClient = new OpenAICompatibleClient({
   headers: { 'X-Title': 'ShipStack' },
 });
 
-export const nvidiaClient = new OpenAICompatibleClient({
-  provider: AIProvider.NVIDIA,
-  getConfig: () => getEnvConfig().nvidia,
+export const vercelGatewayClient = new OpenAICompatibleClient({
+  provider: AIProvider.VERCEL,
+  getConfig: () => ({ ...getEnvConfig().vercelGateway, apiKey: getGatewayToken() }),
   jsonMode: false,
 });

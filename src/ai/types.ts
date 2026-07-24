@@ -2,7 +2,7 @@ export enum AIProvider {
   GEMINI = 'gemini',
   GROQ = 'groq',
   OPENROUTER = 'openrouter',
-  NVIDIA = 'nvidia',
+  VERCEL = 'vercel',
 }
 
 export enum AITask {

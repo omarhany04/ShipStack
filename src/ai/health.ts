@@ -59,7 +59,11 @@ class ModelHealthManager {
     state.lastError = error instanceof Error ? error.message : 'Unknown error';
 
     let cooldownMs = 0;
-    if (providerError?.statusCode === 401 || providerError?.statusCode === 403) {
+    const status = providerError?.statusCode;
+    // AI Gateway answers 403 for a single model outside the free tier, not for a bad sign-in.
+    if (status === 403 && ref.provider === AIProvider.VERCEL) {
+      cooldownMs = RETIRED_MODEL_COOLDOWN_MS;
+    } else if (status === 401 || status === 403) {
       this.providerDisabledUntil.set(ref.provider, Date.now() + AUTH_COOLDOWN_MS);
       cooldownMs = AUTH_COOLDOWN_MS;
     } else if (providerError?.statusCode === 404) {

@@ -11,7 +11,7 @@ interface EnvConfig {
     apiKey: string;
     baseUrl: string;
   };
-  nvidia: {
+  vercelGateway: {
     apiKey: string;
     baseUrl: string;
   };
@@ -74,9 +74,9 @@ export function getEnvConfig(): EnvConfig {
       apiKey: optionalEnv('OPENROUTER_API_KEY', ''),
       baseUrl: optionalEnv('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1'),
     },
-    nvidia: {
-      apiKey: optionalEnv('NVIDIA_API_KEY', ''),
-      baseUrl: optionalEnv('NVIDIA_BASE_URL', 'https://integrate.api.nvidia.com/v1'),
+    vercelGateway: {
+      apiKey: optionalEnv('AI_GATEWAY_API_KEY', ''),
+      baseUrl: optionalEnv('AI_GATEWAY_BASE_URL', 'https://ai-gateway.vercel.sh/v1'),
     },
     cache: {
       ttlMs: numberEnv('CACHE_TTL_MS', 600_000),

@@ -4,7 +4,7 @@ const PROVIDER_LABELS: Record<AIProvider, string> = {
   [AIProvider.GEMINI]: 'Gemini',
   [AIProvider.GROQ]: 'Groq',
   [AIProvider.OPENROUTER]: 'OpenRouter',
-  [AIProvider.NVIDIA]: 'NVIDIA',
+  [AIProvider.VERCEL]: 'Vercel AI Gateway',
 };
 
 const MAX_RETRY_AFTER_MS = 6 * 60 * 60 * 1000;

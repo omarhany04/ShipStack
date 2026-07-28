@@ -11,6 +11,10 @@ interface EnvConfig {
     apiKey: string;
     baseUrl: string;
   };
+  cloudflare: {
+    apiKey: string;
+    baseUrl: string;
+  };
   vercelGateway: {
     apiKey: string;
     baseUrl: string;
@@ -73,6 +77,10 @@ export function getEnvConfig(): EnvConfig {
     openRouter: {
       apiKey: optionalEnv('OPENROUTER_API_KEY', ''),
       baseUrl: optionalEnv('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1'),
+    },
+    cloudflare: {
+      apiKey: optionalEnv('CLOUDFLARE_API_TOKEN', ''),
+      baseUrl: `https://api.cloudflare.com/client/v4/accounts/${optionalEnv('CLOUDFLARE_ACCOUNT_ID', '')}/ai/v1`,
     },
     vercelGateway: {
       apiKey: optionalEnv('AI_GATEWAY_API_KEY', ''),

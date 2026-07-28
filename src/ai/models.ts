@@ -66,6 +66,12 @@ const CATALOG: Record<AIProvider, ModelSpec[]> = {
     { model: 'google/gemma-4-31b-it:free', timeoutMs: 90_000, vision: true },
     { model: 'google/gemma-4-26b-a4b-it:free', timeoutMs: 90_000, vision: true },
   ],
+  [AIProvider.CLOUDFLARE]: [
+    { model: '@cf/openai/gpt-oss-120b', timeoutMs: 60_000, extraBody: { reasoning_effort: 'low' } },
+    { model: '@cf/mistralai/mistral-small-3.1-24b-instruct', timeoutMs: 60_000 },
+    { model: '@cf/google/gemma-4-26b-a4b-it', timeoutMs: 75_000 },
+    { model: '@cf/openai/gpt-oss-20b', timeoutMs: 45_000, extraBody: { reasoning_effort: 'low' } },
+  ],
   // Covered by the free monthly AI Gateway credit, so only models with a low token price.
   [AIProvider.VERCEL]: [
     { model: 'deepseek/deepseek-v4.1-flash-1214', timeoutMs: 75_000, vision: true, extraBody: { reasoning: { effort: 'none' } } },
@@ -83,6 +89,7 @@ const G = AIProvider.GEMINI;
 const Q = AIProvider.GROQ;
 const O = AIProvider.OPENROUTER;
 const V = AIProvider.VERCEL;
+const C = AIProvider.CLOUDFLARE;
 
 type Route = Array<[AIProvider, string]>;
 
@@ -96,6 +103,7 @@ const QUALITY_ROUTE: Route = [
   [G, 'gemini-3-flash-preview'],
   [G, 'gemini-flash-lite-latest'],
   [V, 'openai/gpt-5-mini'],
+  [C, '@cf/openai/gpt-oss-120b'],
   [Q, 'openai/gpt-oss-120b'],
   [G, 'gemini-3.1-flash-lite'],
   [V, 'mistral/mistral-large-3'],
@@ -104,6 +112,8 @@ const QUALITY_ROUTE: Route = [
   [G, 'gemini-3.5-flash'],
   [V, 'tencent/hy4.1-flash'],
   [V, 'alibaba/qwen3.7-flash'],
+  [C, '@cf/mistralai/mistral-small-3.1-24b-instruct'],
+  [C, '@cf/google/gemma-4-26b-a4b-it'],
   [G, 'gemini-4-hydrogen'],
   [G, 'gemini-3.7-flash'],
   [G, 'gemini-3.1-flash-lite-preview'],
@@ -118,6 +128,7 @@ const QUALITY_ROUTE: Route = [
   [O, 'google/gemma-4-31b-it:free'],
   [O, 'google/gemma-4-26b-a4b-it:free'],
   [Q, 'openai/gpt-oss-20b'],
+  [C, '@cf/openai/gpt-oss-20b'],
 ];
 
 /** Low latency first. Keeps the quality models free for generation work. */
@@ -156,11 +167,16 @@ const API_KEY_ENV: Record<AIProvider, string> = {
   [AIProvider.GROQ]: 'GROQ_API_KEY',
   [AIProvider.OPENROUTER]: 'OPENROUTER_API_KEY',
   [AIProvider.VERCEL]: 'AI_GATEWAY_API_KEY',
+  [AIProvider.CLOUDFLARE]: 'CLOUDFLARE_API_TOKEN',
 };
 
 export function isProviderConfigured(provider: AIProvider) {
   if (provider === AIProvider.VERCEL) {
     return Boolean(getGatewayToken());
+  }
+
+  if (provider === AIProvider.CLOUDFLARE && !process.env.CLOUDFLARE_ACCOUNT_ID?.trim()) {
+    return false;
   }
 
   return Boolean(process.env[API_KEY_ENV[provider]]?.trim());

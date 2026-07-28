@@ -5,6 +5,7 @@ const PROVIDER_LABELS: Record<AIProvider, string> = {
   [AIProvider.GROQ]: 'Groq',
   [AIProvider.OPENROUTER]: 'OpenRouter',
   [AIProvider.VERCEL]: 'Vercel AI Gateway',
+  [AIProvider.CLOUDFLARE]: 'Cloudflare',
 };
 
 const MAX_RETRY_AFTER_MS = 6 * 60 * 60 * 1000;
@@ -17,7 +18,7 @@ function parseRetryAfter(response: Response, body: string) {
   let waitMs = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null;
 
   // A spent daily allowance does not recover in a minute, whatever the suggested delay says.
-  if (/per\s?day|PerDay|free-models-per-day|daily/i.test(body)) {
+  if (/per\s?day|PerDay|free-models-per-day|daily|free allocation/i.test(body)) {
     waitMs = Math.max(waitMs ?? 0, 60 * 60 * 1000);
   }
 

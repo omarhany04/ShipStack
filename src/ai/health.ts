@@ -60,8 +60,12 @@ class ModelHealthManager {
 
     let cooldownMs = 0;
     const status = providerError?.statusCode;
-    // AI Gateway answers 403 for a single model outside the free tier, not for a bad sign-in.
-    if (status === 403 && ref.provider === AIProvider.VERCEL) {
+    if (/customer_verification_required/.test(state.lastError)) {
+      // The free AI Gateway credit is not activated on this account, so no model there will answer.
+      this.providerDisabledUntil.set(ref.provider, Date.now() + RETIRED_MODEL_COOLDOWN_MS);
+      cooldownMs = RETIRED_MODEL_COOLDOWN_MS;
+      // Any other 403 from AI Gateway is about one model outside the free tier, not a bad sign-in.
+    } else if (status === 403 && ref.provider === AIProvider.VERCEL) {
       cooldownMs = RETIRED_MODEL_COOLDOWN_MS;
     } else if (status === 401 || status === 403) {
       this.providerDisabledUntil.set(ref.provider, Date.now() + AUTH_COOLDOWN_MS);

@@ -3,6 +3,7 @@ export enum AIProvider {
   GROQ = 'groq',
   OPENROUTER = 'openrouter',
   VERCEL = 'vercel',
+  CLOUDFLARE = 'cloudflare',
 }
 
 export enum AITask {

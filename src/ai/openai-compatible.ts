@@ -17,7 +17,7 @@ interface OpenAICompatibleOptions {
   jsonMode?: boolean;
 }
 
-/** Groq, OpenRouter, and Vercel AI Gateway all speak the OpenAI chat completions protocol. */
+/** Groq, OpenRouter, Cloudflare, and Vercel AI Gateway all speak the OpenAI chat completions protocol. */
 export class OpenAICompatibleClient implements AIProviderClient {
   readonly provider: AIProvider;
 
@@ -91,6 +91,12 @@ export const openRouterClient = new OpenAICompatibleClient({
   provider: AIProvider.OPENROUTER,
   getConfig: () => getEnvConfig().openRouter,
   headers: { 'X-Title': 'ShipStack' },
+});
+
+export const cloudflareClient = new OpenAICompatibleClient({
+  provider: AIProvider.CLOUDFLARE,
+  getConfig: () => getEnvConfig().cloudflare,
+  jsonMode: false,
 });
 
 export const vercelGatewayClient = new OpenAICompatibleClient({

@@ -45,25 +45,41 @@ export class PhotoPicker {
     }
   }
 
+  /** Whether a photo that is not on the site yet is left for one of the subjects. */
+  hasFresh(...subjects: string[]) {
+    return subjects.some((subject) => this.findFresh(subject) !== null);
+  }
+
   /** Returns null when nothing relevant is left, unless `allowRepeat` is set. */
   pick(subject: string, alt: string, orientation: Orientation, allowRepeat = false): SiteImage | null {
+    const fresh = this.findFresh(subject);
+    if (fresh) {
+      return this.take(fresh, alt, orientation);
+    }
+    const [closest] = this.rank(subject);
+    return allowRepeat && closest ? this.take(closest.group.photos, alt, orientation) : null;
+  }
+
+  private rank(subject: string) {
     const words = new Set(subject.toLowerCase().split(/[^a-z]+/).filter(Boolean).map(normalizeWord));
-    const ranked = GROUPS.map((group) => ({ group, score: scoreGroup(group.tags, words) }))
+    return GROUPS.map((group) => ({ group, score: scoreGroup(group.tags, words) }))
       .filter((entry) => entry.score > 0)
       .sort((left, right) => right.score - left.score);
-    const minimum = (ranked[0]?.score ?? 0) * 0.45;
+  }
 
+  private findFresh(subject: string): Photo[] | null {
+    const ranked = this.rank(subject);
+    const minimum = (ranked[0]?.score ?? 0) * 0.45;
     for (const { group, score } of ranked) {
       if (score < minimum) {
         break;
       }
       const free = group.photos.filter((photo) => !this.used.has(photo.id));
       if (free.length > 0) {
-        return this.take(free, alt, orientation);
+        return free;
       }
     }
-
-    return allowRepeat && ranked.length > 0 ? this.take(ranked[0].group.photos, alt, orientation) : null;
+    return null;
   }
 
   private take(photos: Photo[], alt: string, orientation: Orientation): SiteImage {

@@ -4,6 +4,7 @@ import { getSystemPrompt } from '@/ai/prompts';
 import { type AIImageInput, AITask } from '@/ai/types';
 import { normalizeGeneratedRoute } from '@/lib/generated-route';
 import { validateBlueprint, type Blueprint, type BlueprintPage } from '@/validators/blueprint.validator';
+import { cleanClaims, cleanSections, dropInventedFacts, dropRepeatedQuestions } from './claims';
 import { isHexColor } from './color';
 import { DIRECTIONS } from './directions';
 import { PhotoPicker } from './images';
@@ -144,12 +145,20 @@ function usesUploads(value: unknown, uploads: DescribedImage[]) {
   return !uploads.some((image) => image.role === 'photo') || JSON.stringify(value).includes('upload-');
 }
 
-function checkPages(parsed: unknown, routes: string[], minimumSections: number) {
-  const pages = parseRawPages(asObject(parsed));
+function checkPages(
+  parsed: unknown,
+  routes: string[],
+  minimumSections: number,
+  clean: (sections: RawObject[]) => RawObject[]
+) {
+  const pages = parseRawPages(asObject(parsed)).map((page) => ({ ...page, sections: clean(page.sections) }));
   for (const route of routes) {
     const sections = pages.find((page) => page.route === route)?.sections ?? [];
     const usable = sections.filter((section) => getProblem(section) === null).length;
-    if (usable < minimumSections) {
+    const hasContent = sections.some(
+      (section) => section.type !== 'hero' && section.type !== 'cta' && getProblem(section) === null
+    );
+    if (usable < minimumSections || !hasContent) {
       const problem = sections.map(getProblem).find(Boolean);
       return `${route} has ${usable} usable sections${problem ? ` (${problem})` : ''}`;
     }
@@ -280,6 +289,9 @@ async function writePages(
   context: SectionContext
 ) {
   const warnings: string[] = [];
+  const planned = blueprint.features.map((feature) => feature.name);
+  const source = `${options.brief} ${JSON.stringify(brand.contact)}`;
+  const clean = (sections: RawObject[]) => cleanSections(dropInventedFacts(sections, source), source, planned);
   const home = pages.find((page) => page.route === '/');
   const inner = pages.filter((page) => page.route !== '/');
   const batches: BlueprintPage[][] = home ? [[home]] : [];
@@ -305,7 +317,7 @@ async function writePages(
             maxTokens: 12_000,
             temperature: 0.95,
             validate: (parsed) =>
-              checkPages(parsed, batch.map((page) => page.route), isHome ? MIN_HOME_SECTIONS : MIN_PAGE_SECTIONS) ??
+              checkPages(parsed, batch.map((page) => page.route), isHome ? MIN_HOME_SECTIONS : MIN_PAGE_SECTIONS, clean) ??
               (isHome && !usesUploads(parsed, options.uploads) ? 'the client images are not used' : null),
           }
         );
@@ -323,14 +335,21 @@ async function writePages(
     })
   );
 
-  const written = results.flatMap(parseRawPages);
+  const written = dropRepeatedQuestions(
+    results.flatMap(parseRawPages).map((page) => ({
+      ...page,
+      description: page.description && cleanClaims(page.description, source),
+      sections: clean(page.sections),
+    }))
+  );
   const built = pages.map((page) => {
-    const raw = written.find((entry) => entry.route === page.route) ?? {
+    const raw: RawPage = written.find((entry) => entry.route === page.route) ?? {
       route: page.route,
       sections: buildFallbackSections(page, blueprint, brand),
     };
     const needsContact = context.contactHref === page.route || (page.route === '/' && context.contactHref === '/#contact');
-    return buildPage(raw, page, context, needsContact);
+    const description = raw.description || cleanClaims(page.description, source) || page.name;
+    return buildPage({ ...raw, description }, page, context, needsContact);
   });
 
   return {
@@ -621,7 +640,11 @@ export async function editSite(input: Blueprint, request: string, uploads: Descr
 
   const removed = new Set((Array.isArray(patch.removePages) ? patch.removePages : []).map((route) => normalizeGeneratedRoute(String(route))));
   removed.delete('/');
-  const rawPages = parseRawPages(patch).filter((page) => !isWorkspaceRoute(page.route));
+  // What the client already has on the site counts as said by the client.
+  const known = `${request} ${JSON.stringify(site.content.pages)}`;
+  const rawPages = parseRawPages(patch)
+    .filter((page) => !isWorkspaceRoute(page.route))
+    .map((page) => ({ ...page, sections: cleanSections(page.sections, known) }));
   const existingPages = site.content.pages.filter((page) => !removed.has(page.route));
   const addedPages = rawPages.filter((page) => !removed.has(page.route) && !existingPages.some((entry) => entry.route === page.route));
   const context = createContext({

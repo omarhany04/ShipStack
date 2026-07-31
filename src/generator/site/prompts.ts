@@ -58,7 +58,7 @@ function describeBusiness(blueprint: Blueprint, brand: BrandBrief, brief: string
 WHAT THEY DO: ${blueprint.description}
 ORIGINAL BRIEF: """${brief}"""
 LANGUAGE OF ALL COPY: ${brand.language}
-WHAT THE SITE OFFERS: ${blueprint.features.map((feature) => `${feature.name} (${feature.description})`).join('; ')}
+WHAT THE SITE HAS TO COVER (background for you, never section or card titles): ${blueprint.features.map((feature) => `${feature.name} (${feature.description})`).join('; ')}
 CONTACT FACTS: ${facts.join('; ') || 'none supplied, so do not mention any'}`;
 }
 
@@ -76,7 +76,7 @@ export function buildPagesPrompt(input: {
   const instructions = isHome
     ? `Write the home page. Suggested running order: ${outline?.join(', ')}. Change it where this business needs something else, but keep 8 or 9 sections. Whatever the business sells or offers (products, rooms, dishes, services, projects) appears as a catalog or as features with photos, and at least four sections carry photos. Also return "action", the site's main call to action, and "description", a search result summary under 155 characters.
 Give each section except hero, marquee, and cta a "nav" value: a one or two word menu label.`
-    : `Write these pages. Each has 3 to 5 sections, opens with a hero, and goes deeper than the home page: complete lists, real answers, and details. The contact page has a hero, a contact section, and a faq. A page that lists things (menu, shop, services, projects) has a catalog with 9 items.
+    : `Write these pages. Each has 3 to 5 sections, opens with a hero, and goes deeper than the home page: complete lists, real answers, and details. The contact page has a hero, a contact section, and a faq. A page that lists things (menu, shop, services, treatments, projects) must have a catalog with 9 items, each one a specific thing a customer can choose.
 ${pages.map((page) => `- ${page.route} "${page.name}": ${page.description}`).join('\n')}`;
 
   return `${describeBusiness(blueprint, brand, brief)}

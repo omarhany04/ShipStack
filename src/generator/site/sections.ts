@@ -49,7 +49,7 @@ const TONES: SectionTone[] = ['base', 'tint', 'inverse', 'accent'];
 const PAGE_HEROES = ['page-banner', 'page-simple', 'page-aside'];
 
 const MINIMUM_ITEMS: Partial<Record<SectionType, number>> = {
-  marquee: 3, features: 3, catalog: 3, stats: 3, testimonials: 1, pricing: 2, process: 3, team: 2, faq: 3,
+  marquee: 3, features: 2, catalog: 3, stats: 3, testimonials: 1, pricing: 2, process: 3, team: 2, faq: 2,
 };
 const MAXIMUM_ITEMS: Partial<Record<SectionType, number>> = {
   marquee: 10, features: 6, catalog: 12, stats: 4, testimonials: 6, pricing: 4, process: 6, team: 8, faq: 8, contact: 8, gallery: 9,
@@ -97,7 +97,9 @@ function resolveImage(
   }
   const subject = cleanText(reference, 120);
   return (
-    (subject && context.photos.pick(subject, alt, orientation, required)) ||
+    (subject && context.photos.pick(subject, alt, orientation)) ||
+    (required && context.photos.pick(context.photoSubject, alt, orientation)) ||
+    (subject && required && context.photos.pick(subject, alt, orientation, true)) ||
     (required && context.photos.pick(context.photoSubject, alt, orientation, true)) ||
     undefined
   );
@@ -175,6 +177,9 @@ function getUsableVariants(type: SectionType, items: SectionItem[], isPageHero: 
     switch (`${type}:${variant}`) {
       case 'features:rows':
         return allIllustrated && items.length <= 4;
+      case 'features:cards':
+      case 'features:bento':
+        return items.length >= 3;
       case 'features:media':
         return items.length <= 6;
       case 'catalog:cards':
@@ -189,6 +194,14 @@ function getUsableVariants(type: SectionType, items: SectionItem[], isPageHero: 
         return true;
     }
   });
+}
+
+/** Prefers layouts without a photo once only repeated photos are left for this section. */
+function avoidRepeatedPhotos(type: SectionType, options: string[], photo: unknown, context: SectionContext) {
+  const plain = options.filter((variant) => !PHOTO_VARIANTS.has(`${type}:${variant}`));
+  const subject = cleanText(photo, 120) ?? '';
+  const isKnown = Boolean(findUpload(photo, context) ?? context.knownImages.get(subject));
+  return plain.length === 0 || isKnown || context.photos.hasFresh(subject, context.photoSubject) ? options : plain;
 }
 
 function chooseVariant(type: SectionType, options: string[], context: SectionContext) {
@@ -208,7 +221,7 @@ export function buildSection(raw: RawObject, id: string, isPageHero: boolean, co
   const type = oneOf(raw.type, SECTION_TYPES) as SectionType;
   const title = cleanText(raw.title, 240);
   const items = resolveItems(type, raw, context);
-  const options = getUsableVariants(type, items, isPageHero, context);
+  const options = avoidRepeatedPhotos(type, getUsableVariants(type, items, isPageHero, context), raw.photo, context);
   const requested = cleanText(raw.variant, 30);
   const variant = requested && options.concat(type === 'hero' && !isPageHero ? VARIANTS.hero : []).includes(requested)
     ? requested

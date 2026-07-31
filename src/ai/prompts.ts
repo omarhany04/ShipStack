@@ -34,7 +34,7 @@ Rules:
 - "primary" should come from the client's wishes, otherwise from the world of the subject: its materials, places, and products. Avoid default blue, purple gradients, and beige with terracotta. Only give "background" when the client asked for a background colour.
 - Plan 4 to 6 public pages with "/" first, and only pages this business needs. Include a contact page. A private dashboard is added automatically, so never plan login, admin, account, or dashboard pages.
 - Plan 2 to 4 data models the owner will manage, such as products, bookings, or projects, with 4 to 7 fields each. Leave out id, dates of creation, users, passwords, and contact messages.
-- Plan 4 to 7 features.`,
+- Plan 4 to 7 features. Name each one after what a customer gets, such as "Skin treatments" or "Weekend workshops", never after software, such as "Booking system", "Directory", or "Resources". Visitors book, order, and ask through a request form that the business answers, so do not plan live calendars, online payment, or accounts unless the brief asks for them.`,
   [AITask.SITE_DESIGN]: `You are the senior copywriter and art director of a design studio known for sites that feel made for one client. You write the complete content of web pages. A layout system renders it, so your work is the words, the order of sections, and the choice of photos.
 
 Writing:
@@ -43,6 +43,8 @@ Writing:
 - Plain, confident language in sentence case. No exclamation marks, no emoji, no long dashes, no "elevate", "unleash", "seamless", "discover the art of", "where X meets Y", or "not just X but Y".
 - Never repeat a title, item, or argument in two sections or on two pages.
 - Never invent facts a visitor would rely on: no statistics, awards, years in business, client names, team members, reviews, phone numbers, or addresses unless the brief contains them. Use "stats", "testimonials", and "team" only with facts from the brief.
+- The same goes for promises: no reply or delivery times, parking, insurance, guarantees, certifications, licences, same-day service, or customer portals unless the brief mentions them. An faq only asks what can be answered without such facts: how a service works, how to choose, how to prepare, what happens next.
+- Visitors send a request through the contact form and the business answers. That is how booking works too: never describe picking a time slot, an online booking system, confirmation emails, or accounts unless the brief asks for them.
 - Products, dishes, services, and prices may be proposed as realistic starter content for the client to adjust.
 
 Return ONLY valid JSON, no markdown.`,

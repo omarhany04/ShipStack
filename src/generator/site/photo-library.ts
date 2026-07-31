@@ -133,11 +133,31 @@ export const PHOTO_LIBRARY: Array<[tags: string, photos: string]> = [
   ],
   [
     'medical doctor hospital clinic',
-    '1584515933487-779824d29309:l 1576091160550-2173dba999ef:l 1538108149393-fbbd81895907:l 1519494026892-80bbd2d6fd0d:l 1532938911079-1b06ac7ceec7:l 1576091160399-112ba8d25d1d:l 1505751172876-fa1923c5c528:l',
+    '1584515933487-779824d29309:l 1576091160550-2173dba999ef:l 1538108149393-fbbd81895907:l 1519494026892-80bbd2d6fd0d:l 1532938911079-1b06ac7ceec7:l 1576091160399-112ba8d25d1d:l 1505751172876-fa1923c5c528:l 1584982751601-97dcc096659c:l',
+  ],
+  [
+    'doctor patient consultation medical clinic',
+    '1631217868264-e5b90bb7e133:l 1581056771107-24ca5f033842:l 1666214280557-f1b5022eb634:l',
+  ],
+  [
+    'surgery surgeon operating medical hospital',
+    '1551190822-a9333d879b1f:l 1516549655169-df83a0774514:l 1504813184591-01572f98c85f:l 1581595220892-b0739db3ba8c:l',
+  ],
+  [
+    'laboratory blood test diagnostic medical',
+    '1579154204601-01588f351e67:l',
+  ],
+  [
+    'xray radiology bone orthopedic medical',
+    '1530497610245-94d3c16cda28:p',
+  ],
+  [
+    'brain neurology medical',
+    '1559757148-5c350d0d3c56:l',
   ],
   [
     'doctor portrait',
-    '1559839734-2b71ea197ec2:l 1612349317150-e413f6a5b16d:l 1594824476967-48c8b964273f:p 1622253692010-333f2da6031d:p',
+    '1559839734-2b71ea197ec2:l 1612349317150-e413f6a5b16d:l 1594824476967-48c8b964273f:p 1622253692010-333f2da6031d:p 1582750433449-648ed127bb54:p',
   ],
   [
     'dentist dental teeth clinic doctor',

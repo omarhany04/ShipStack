@@ -68,7 +68,7 @@ function Cards({ items }: { items: SectionItem[] }) {
           <div className="media overflow-hidden">
             <Picture image={item.image} sizes="(min-width: 1024px) 33vw, 50vw" className="aspect-[4/5] w-full transition duration-700 group-hover:scale-105" />
           </div>
-          <div className="mt-5 flex items-baseline justify-between gap-4">
+          <div className="mt-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h3 className="heading-3">{item.title}</h3>
             <span className="shrink-0 font-semibold tabular-nums">{item.value}</span>
           </div>

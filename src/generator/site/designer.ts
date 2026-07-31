@@ -71,6 +71,7 @@ interface RawPage {
   description?: string;
   name?: string;
   sections: RawObject[];
+  removeSections?: string[];
 }
 
 async function requestJson(
@@ -135,6 +136,7 @@ function parseRawPages(data: RawObject): RawPage[] {
     name: cleanText(page.name, 60),
     description: cleanText(page.description, 200),
     sections: asList(page.sections),
+    removeSections: (Array.isArray(page.removeSections) ? page.removeSections : []).map(String),
   }));
 }
 
@@ -704,11 +706,26 @@ function patchPage(page: SitePage, raw: RawPage, context: SectionContext): SiteP
     return [built];
   });
 
+  // Models often return only the sections they changed. The rest stay where they were unless removal was asked for.
+  const removed = new Set(raw.removeSections);
+  const kept = sections.filter((section) => !removed.has(section.id));
+  page.sections.forEach((section, index) => {
+    if (removed.has(section.id) || kept.some((entry) => entry.id === section.id)) {
+      return;
+    }
+    const before = page.sections
+      .slice(0, index)
+      .reverse()
+      .map((entry) => kept.findIndex((candidate) => candidate.id === entry.id))
+      .find((position) => position >= 0);
+    kept.splice(before === undefined ? 0 : before + 1, 0, section);
+  });
+
   return {
     ...page,
     name: raw.name ?? page.name,
     description: raw.description ?? page.description,
-    sections: sections.length > 0 ? sections : page.sections,
+    sections: kept.length > 0 ? kept : page.sections,
   };
 }
 

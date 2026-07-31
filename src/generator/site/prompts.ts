@@ -157,7 +157,7 @@ Return a patch with only the keys that change:
   "theme": { "direction", "mode": "white | paper | tinted | night | deep", "primary": "#rrggbb", "background": "#rrggbb or null", "corners": "sharp | soft | round", "header": "bar | centered | pill | split", "footer": "columns | statement | compact" },
   "language": "ISO code, only when the client wants the whole site in another language. Then return every page fully rewritten.",
   "redesign": true only when the client wants a completely new look,
-  "pages": [{ "route", "name", "description", "sections": [] }],
+  "pages": [{ "route", "name", "description", "sections": [], "removeSections": ["section-id"] }],
   "removePages": ["/route"],
   "dataModels": [complete models to add or replace],
   "removeModels": ["ModelName"]
@@ -166,7 +166,7 @@ Return a patch with only the keys that change:
 How pages work:
 - Include a page only when it changes or is new. Its "sections" is the complete new order of that page.
 - An untouched section is just { "id": "its-id" }. A changed section is { "id", plus only the changed keys }. "items" always holds the complete new list.
-- Leaving a section out deletes it. A new section has a "type" and no "id".
+- To delete a section, put its id in "removeSections". Sections you leave out of "sections" stay on the page. A new section has a "type" and no "id".
 - To change a layout set "variant". Options: ${Object.entries(VARIANTS).map(([type, variants]) => `${type}: ${variants.join('/')}`).join('; ')}. "tone" is base, tint, inverse, or accent.
 - To change a picture set "photo" to a new subject or to a client image id.
 - A new page needs a hero and 2 to 4 more sections, with real, specific copy in ${content.language}.

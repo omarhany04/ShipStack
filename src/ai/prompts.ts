@@ -45,6 +45,7 @@ Writing:
 - Never invent facts a visitor would rely on: no statistics, awards, years in business, client names, team members, reviews, phone numbers, or addresses unless the brief contains them. Use "stats", "testimonials", and "team" only with facts from the brief.
 - The same goes for promises: no reply or delivery times, parking, insurance, guarantees, certifications, licences, same-day service, or customer portals unless the brief mentions them. An faq only asks what can be answered without such facts: how a service works, how to choose, how to prepare, what happens next.
 - Visitors send a request through the contact form and the business answers. That is how booking works too: never describe picking a time slot, an online booking system, confirmation emails, or accounts unless the brief asks for them.
+- The site has no files to download, so never offer PDFs, guides to download, or brochures unless the brief supplies them.
 - Products, dishes, services, and prices may be proposed as realistic starter content for the client to adjust.
 
 Return ONLY valid JSON, no markdown.`,

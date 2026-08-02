@@ -19,6 +19,9 @@ const CLAIMS: RegExp[] = [
   /\b24\/7\b|\baround the clock\b|على مدار الساعة/i,
   /\b(patient|client|customer|member) portal\b|بوابة (المرضى|العملاء)/i,
   /\b(time ?slots?|booking calendar|real[- ]time availability)\b|\bonline (booking|appointment|scheduling|reservation) (system|calendar|platform|tool)\b|\bconfirmation (e-?mail|text|sms)\b|نظام (الحجز|المواعيد)/i,
+  /\bpdfs?\b|\bdownload(able)?\b.{0,20}\b(guides?|brochures?|handbooks?|forms?|checklists?)\b|(تحميل|تنزيل) (ال)?(دليل|كتيب|ملف)/i,
+  /\bguarantee(d|s)?\b.{0,30}\b(results?|outcomes?|success)\b|\b(results?|outcomes?) (is |are )?guaranteed\b|ضمان (\S+ ){0,2}(ال)?(نتائج|نتيجة)/i,
+  /\b(telehealth|telemedicine|virtual (visits?|consultations?|appointments?)|remote appointments?)\b|(استشار\S*|زيار\S*|كشف) (عن بعد|عن بُعد|أونلاين)/i,
 ];
 
 /** Names that describe a part of the software, as in "Service Booking" or "Patient Resources". */
@@ -38,13 +41,16 @@ function dropCredential(match: string, article: string | undefined, letter: stri
   return (/^A/.test(article) ? fitting.replace('a', 'A') : fitting) + letter;
 }
 
+function dropCredentials(text: string, source: string) {
+  return /certified|licensed|accredited|award/i.test(source)
+    ? text
+    : text.replace(CREDENTIAL, dropCredential).replace(CREDENTIAL_BEFORE_PERSON, dropCredential);
+}
+
 /** Removes the promises from a text that `source`, everything the client said, does not back up. */
 export function cleanClaims(text: string, source: string) {
   const claims = CLAIMS.filter((claim) => !claim.test(source));
-  const supported = /certified|licensed|accredited|award/i.test(source)
-    ? text
-    : text.replace(CREDENTIAL, dropCredential).replace(CREDENTIAL_BEFORE_PERSON, dropCredential);
-  return supported
+  return dropCredentials(text, source)
     .split('\n')
     .map((paragraph) =>
       paragraph
@@ -68,20 +74,41 @@ export function cleanSections(sections: RawObject[], source: string, planned: st
 
   const cleaned = sections.map((section): RawObject => {
     const next: RawObject = { ...section };
+    if (typeof section.title === 'string') {
+      next.title = dropCredentials(section.title, source);
+    }
     if ('text' in section) {
       next.text = clean(section.text);
     }
     if (!Array.isArray(section.items)) {
       return next;
     }
-    next.items = asList(section.items).flatMap((item): RawObject[] => {
+    const items = asList(section.items);
+    // A card named after a part of the software says nothing about the business.
+    const offers = items.filter((item) => !names.has(normalizeTitle(item.title)));
+    const shown = section.type === 'features' && offers.length >= 2 ? offers : items;
+    next.items = shown.flatMap((item): RawObject[] => {
       const text = clean(item.text);
+      const title = clean(item.title);
+      // The whole item is about something the client never said, such as "Same-day appointments".
+      if (item.title && !title) {
+        return [];
+      }
       // A question without an answer is worse than no question.
       if (section.type === 'faq' && item.text && !text) {
         return [];
       }
       const points = Array.isArray(item.points) ? item.points.filter((point) => clean(point)) : undefined;
-      return [{ ...item, ...('text' in item ? { text } : {}), ...(points ? { points } : {}) }];
+      const { value, ...rest } = item;
+      return [
+        {
+          ...rest,
+          ...('title' in item ? { title } : {}),
+          ...(value !== undefined && clean(value) ? { value } : {}),
+          ...('text' in item ? { text } : {}),
+          ...(points ? { points } : {}),
+        },
+      ];
     });
     return next;
   });

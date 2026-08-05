@@ -1,6 +1,5 @@
-import { getEnvConfig } from '@/config/env';
-import { getGatewayToken } from './vercel-token';
 import { emptyResponseError, postJson } from './http';
+import { getProviderKey, PROVIDERS } from './providers';
 import {
   AIModelRef,
   AIProvider,
@@ -9,28 +8,17 @@ import {
   AIRequest,
 } from './types';
 
-interface OpenAICompatibleOptions {
-  provider: Exclude<AIProvider, AIProvider.GEMINI>;
-  getConfig: () => { apiKey: string; baseUrl: string };
-  headers?: Record<string, string>;
-  /** Off for endpoints where only some models accept response_format. */
-  jsonMode?: boolean;
-}
-
-/** Groq, OpenRouter, Cloudflare, and Vercel AI Gateway all speak the OpenAI chat completions protocol. */
+/** One client for every provider that speaks the OpenAI chat completions protocol. */
 export class OpenAICompatibleClient implements AIProviderClient {
-  readonly provider: AIProvider;
-
-  constructor(private readonly options: OpenAICompatibleOptions) {
-    this.provider = options.provider;
-  }
+  constructor(readonly provider: AIProvider) {}
 
   async complete(
     request: AIRequest,
     ref: AIModelRef,
     signal?: AbortSignal
   ): Promise<AIProviderRawResponse> {
-    const { apiKey, baseUrl } = this.options.getConfig();
+    const { getBaseUrl, headers, jsonMode } = PROVIDERS[this.provider];
+    const apiKey = getProviderKey(this.provider);
     const userContent = request.images?.length
       ? [
           { type: 'text', text: request.prompt },
@@ -43,8 +31,8 @@ export class OpenAICompatibleClient implements AIProviderClient {
 
     const data = await postJson(
       ref,
-      `${baseUrl}/chat/completions`,
-      { Authorization: `Bearer ${apiKey}`, ...this.options.headers },
+      `${getBaseUrl()}/chat/completions`,
+      { ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}), ...headers },
       {
         model: ref.model,
         messages: [
@@ -54,7 +42,7 @@ export class OpenAICompatibleClient implements AIProviderClient {
         temperature: request.temperature ?? 0.7,
         max_tokens: Math.min(request.maxTokens ?? 4096, ref.maxOutputTokens ?? Infinity),
         stream: false,
-        ...(request.expectJson && this.options.jsonMode !== false
+        ...(request.expectJson && jsonMode !== false
           ? { response_format: { type: 'json_object' } }
           : {}),
         ...ref.extraBody,
@@ -81,26 +69,3 @@ export class OpenAICompatibleClient implements AIProviderClient {
     };
   }
 }
-
-export const groqClient = new OpenAICompatibleClient({
-  provider: AIProvider.GROQ,
-  getConfig: () => getEnvConfig().groq,
-});
-
-export const openRouterClient = new OpenAICompatibleClient({
-  provider: AIProvider.OPENROUTER,
-  getConfig: () => getEnvConfig().openRouter,
-  headers: { 'X-Title': 'ShipStack' },
-});
-
-export const cloudflareClient = new OpenAICompatibleClient({
-  provider: AIProvider.CLOUDFLARE,
-  getConfig: () => getEnvConfig().cloudflare,
-  jsonMode: false,
-});
-
-export const vercelGatewayClient = new OpenAICompatibleClient({
-  provider: AIProvider.VERCEL,
-  getConfig: () => ({ ...getEnvConfig().vercelGateway, apiKey: getGatewayToken() }),
-  jsonMode: false,
-});

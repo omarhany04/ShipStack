@@ -1,28 +1,24 @@
-import { AIModelRef, AIProvider, AIProviderError } from './types';
-
-const PROVIDER_LABELS: Record<AIProvider, string> = {
-  [AIProvider.GEMINI]: 'Gemini',
-  [AIProvider.GROQ]: 'Groq',
-  [AIProvider.OPENROUTER]: 'OpenRouter',
-  [AIProvider.VERCEL]: 'Vercel AI Gateway',
-  [AIProvider.CLOUDFLARE]: 'Cloudflare',
-};
+import { PROVIDERS } from './providers';
+import { AIModelRef, AIProviderError } from './types';
 
 const MAX_RETRY_AFTER_MS = 6 * 60 * 60 * 1000;
+const DAILY_LIMIT_WAIT_MS = 60 * 60 * 1000;
 
 function parseRetryAfter(response: Response, body: string) {
   const header = Number.parseFloat(response.headers.get('retry-after') ?? '');
-  // Gemini reports the wait inside the body as "retryDelay": "31s".
-  const bodyDelay = Number.parseFloat(body.match(/"retryDelay":\s*"([\d.]+)s"/)?.[1] ?? '');
-  const seconds = Number.isFinite(header) ? header : bodyDelay;
-  let waitMs = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null;
+  return Number.isFinite(header) && header > 0 ? clampWait(header * 1000, body) : getWaitFromBody(body);
+}
 
+function clampWait(waitMs: number, body: string) {
   // A spent daily allowance does not recover in a minute, whatever the suggested delay says.
-  if (/per\s?day|PerDay|free-models-per-day|daily|free allocation/i.test(body)) {
-    waitMs = Math.max(waitMs ?? 0, 60 * 60 * 1000);
-  }
+  const isDaily = /per\s?day|PerDay|free-models-per-day|daily|free allocation/i.test(body);
+  return Math.min(isDaily ? Math.max(waitMs, DAILY_LIMIT_WAIT_MS) : waitMs, MAX_RETRY_AFTER_MS);
+}
 
-  return waitMs === null ? null : Math.min(waitMs, MAX_RETRY_AFTER_MS);
+/** Gemini reports the wait inside the error body as "retryDelay": "31s". */
+export function getWaitFromBody(body: string) {
+  const seconds = Number.parseFloat(body.match(/"retryDelay":\s*"([\d.]+)s"/)?.[1] ?? '');
+  return clampWait(Number.isFinite(seconds) ? seconds * 1000 : 0, body) || null;
 }
 
 /** Shared POST helper: one place for timeouts, cancellation, and error classification. */
@@ -33,7 +29,7 @@ export async function postJson(
   body: unknown,
   signal?: AbortSignal
 ) {
-  const label = `${PROVIDER_LABELS[ref.provider]} (${ref.model})`;
+  const label = `${PROVIDERS[ref.provider].label} (${ref.model})`;
   const timeout = AbortSignal.timeout(ref.timeoutMs);
 
   try {
@@ -88,6 +84,6 @@ export function emptyResponseError(ref: AIModelRef, data: unknown) {
     false,
     false,
     true,
-    `${PROVIDER_LABELS[ref.provider]} (${ref.model}) returned an empty response: ${JSON.stringify(data).slice(0, 300)}`
+    `${PROVIDERS[ref.provider].label} (${ref.model}) returned an empty response: ${JSON.stringify(data).slice(0, 300)}`
   );
 }

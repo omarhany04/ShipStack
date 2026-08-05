@@ -4,6 +4,12 @@ export enum AIProvider {
   OPENROUTER = 'openrouter',
   VERCEL = 'vercel',
   CLOUDFLARE = 'cloudflare',
+  MISTRAL = 'mistral',
+  SAMBANOVA = 'sambanova',
+  CEREBRAS = 'cerebras',
+  HUGGINGFACE = 'huggingface',
+  OVH = 'ovh',
+  KILO = 'kilo',
 }
 
 export enum AITask {

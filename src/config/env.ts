@@ -1,24 +1,4 @@
 interface EnvConfig {
-  gemini: {
-    apiKey: string;
-    baseUrl: string;
-  };
-  groq: {
-    apiKey: string;
-    baseUrl: string;
-  };
-  openRouter: {
-    apiKey: string;
-    baseUrl: string;
-  };
-  cloudflare: {
-    apiKey: string;
-    baseUrl: string;
-  };
-  vercelGateway: {
-    apiKey: string;
-    baseUrl: string;
-  };
   cache: {
     ttlMs: number;
     maxEntries: number;
@@ -63,29 +43,6 @@ export function getEnvConfig(): EnvConfig {
   }
 
   cachedConfig = {
-    gemini: {
-      apiKey: optionalEnv('GEMINI_API_KEY', ''),
-      baseUrl: optionalEnv(
-        'GEMINI_BASE_URL',
-        'https://generativelanguage.googleapis.com/v1beta'
-      ),
-    },
-    groq: {
-      apiKey: optionalEnv('GROQ_API_KEY', ''),
-      baseUrl: optionalEnv('GROQ_BASE_URL', 'https://api.groq.com/openai/v1'),
-    },
-    openRouter: {
-      apiKey: optionalEnv('OPENROUTER_API_KEY', ''),
-      baseUrl: optionalEnv('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1'),
-    },
-    cloudflare: {
-      apiKey: optionalEnv('CLOUDFLARE_API_TOKEN', ''),
-      baseUrl: `https://api.cloudflare.com/client/v4/accounts/${optionalEnv('CLOUDFLARE_ACCOUNT_ID', '')}/ai/v1`,
-    },
-    vercelGateway: {
-      apiKey: optionalEnv('AI_GATEWAY_API_KEY', ''),
-      baseUrl: optionalEnv('AI_GATEWAY_BASE_URL', 'https://ai-gateway.vercel.sh/v1'),
-    },
     cache: {
       ttlMs: numberEnv('CACHE_TTL_MS', 600_000),
       maxEntries: numberEnv('CACHE_MAX_ENTRIES', 100),

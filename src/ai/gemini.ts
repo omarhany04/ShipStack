@@ -1,5 +1,5 @@
-import { getEnvConfig } from '@/config/env';
 import { emptyResponseError, postJson } from './http';
+import { getProviderKey, PROVIDERS } from './providers';
 import {
   AIModelRef,
   AIProvider,
@@ -22,7 +22,6 @@ export class GeminiClient implements AIProviderClient {
     ref: AIModelRef,
     signal?: AbortSignal
   ): Promise<AIProviderRawResponse> {
-    const { apiKey, baseUrl } = getEnvConfig().gemini;
     const parts: GeminiPart[] = [
       ...(request.images ?? []).map((image) => ({ inlineData: image })),
       { text: request.prompt },
@@ -30,9 +29,9 @@ export class GeminiClient implements AIProviderClient {
 
     const data = await postJson(
       ref,
-      `${baseUrl}/models/${ref.model}:generateContent`,
+      `${PROVIDERS[this.provider].getBaseUrl()}/models/${ref.model}:generateContent`,
       // Sent as a header so the key never ends up in a logged URL.
-      { 'x-goog-api-key': apiKey },
+      { 'x-goog-api-key': getProviderKey(this.provider) },
       {
         ...(request.systemPrompt
           ? { systemInstruction: { parts: [{ text: request.systemPrompt }] } }

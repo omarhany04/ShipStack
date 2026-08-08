@@ -1,6 +1,6 @@
 import { getEnvConfig } from '@/config/env';
 import { aiLogger } from './logger';
-import { isProviderConfigured } from './models';
+import { isProviderConfigured } from './providers';
 import {
   AIModelRef,
   AIProvider,
@@ -12,12 +12,15 @@ import {
 const RETIRED_MODEL_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 const AUTH_COOLDOWN_MS = 10 * 60 * 1000;
 const SLOW_MODEL_MS = 3 * 60 * 1000;
+const SPREAD_OVER = 6;
 
 /** Tracks cooldowns per model, because free quotas are counted per model, not per provider. */
 class ModelHealthManager {
   private states = new Map<string, ModelHealthState>();
   private slowUntil = new Map<string, number>();
   private providerDisabledUntil = new Map<AIProvider, number>();
+  private sharedUntil = new Map<string, number>();
+  private running = new Map<string, number>();
 
   isAvailable(ref: AIModelRef) {
     return this.getCooldownRemaining(ref) === 0;
@@ -26,6 +29,7 @@ class ModelHealthManager {
   getCooldownRemaining(ref: AIModelRef) {
     const until = Math.max(
       this.states.get(ref.key)?.disabledUntil ?? 0,
+      this.sharedUntil.get(ref.key) ?? 0,
       this.providerDisabledUntil.get(ref.provider) ?? 0
     );
 
@@ -39,6 +43,43 @@ class ModelHealthManager {
 
   isSlow(ref: AIModelRef) {
     return (this.slowUntil.get(ref.key) ?? 0) > Date.now();
+  }
+
+  /**
+   * Picks the next model from a list ordered by quality. Requests that arrive together are spread over
+   * the best few, so a burst does not spend one model's allowance while the others wait.
+   */
+  pickNext(candidates: AIModelRef[]): AIModelRef | undefined {
+    const ready = candidates.filter((ref) => this.isAvailable(ref));
+    const quick = ready.filter((ref) => !this.isSlow(ref));
+    return (quick.length > 0 ? quick : ready)
+      .slice(0, SPREAD_OVER)
+      .reduce<AIModelRef | undefined>(
+        (best, ref) => (!best || this.getRunning(ref) < this.getRunning(best) ? ref : best),
+        undefined
+      );
+  }
+
+  recordStart(ref: AIModelRef) {
+    this.running.set(ref.key, this.getRunning(ref) + 1);
+  }
+
+  recordEnd(ref: AIModelRef) {
+    this.running.set(ref.key, Math.max(0, this.getRunning(ref) - 1));
+  }
+
+  getTotalRunning() {
+    return [...this.running.values()].reduce((total, count) => total + count, 0);
+  }
+
+  private getRunning(ref: AIModelRef) {
+    return this.running.get(ref.key) ?? 0;
+  }
+
+  /** Applies a limit that another server ran into, so this one does not have to find out itself. */
+  applyKnownLimit(key: string, until: number) {
+    const known = this.sharedUntil.get(key) ?? 0;
+    this.sharedUntil.set(key, Math.max(known, until));
   }
 
   recordSuccess(ref: AIModelRef) {

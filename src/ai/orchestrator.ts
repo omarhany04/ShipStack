@@ -5,7 +5,8 @@ import { healthManager } from './health';
 import { parseModelJson, stripCodeFences } from './json';
 import { aiLogger } from './logger';
 import { getModelChain } from './models';
-import { cloudflareClient, groqClient, openRouterClient, vercelGatewayClient } from './openai-compatible';
+import { OpenAICompatibleClient } from './openai-compatible';
+import { syncSharedLimits } from './shared-limits';
 import {
   AIModelRef,
   AIOrchestrationError,
@@ -19,19 +20,21 @@ import {
 
 const DEFAULT_DEADLINE_MS = 110_000;
 /** When a model is still silent after this long, the next one starts alongside it. */
-const HEDGE_DELAY_MS = 9_000;
+const HEDGE_DELAY_MS = 4_000;
+/** With many clients waiting, a second model for the same request would take a place from someone else. */
+const BUSY_HEDGE_DELAY_MS = 15_000;
+const BUSY_REQUESTS = 24;
 const MAX_PARALLEL_ATTEMPTS = 4;
 /** A model that is silent for this long moves to the back of the queue for later requests. */
 const SLOW_AFTER_MS = 25_000;
 
 class AIOrchestrator {
-  private clients: Record<AIProvider, AIProviderClient> = {
-    [AIProvider.GEMINI]: new GeminiClient(),
-    [AIProvider.GROQ]: groqClient,
-    [AIProvider.OPENROUTER]: openRouterClient,
-    [AIProvider.VERCEL]: vercelGatewayClient,
-    [AIProvider.CLOUDFLARE]: cloudflareClient,
-  };
+  private clients = new Map<AIProvider, AIProviderClient>(
+    Object.values(AIProvider).map((provider) => [
+      provider,
+      provider === AIProvider.GEMINI ? new GeminiClient() : new OpenAICompatibleClient(provider),
+    ])
+  );
 
   async execute(request: AIRequest): Promise<AIResponse> {
     const startedAt = Date.now();
@@ -59,9 +62,11 @@ class AIOrchestrator {
       throw new AIOrchestrationError(
         request.task,
         [],
-        'No AI model is configured for this request. Set at least one of GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, or CLOUDFLARE_API_TOKEN.'
+        'No AI model is configured for this request. Set at least one provider key, for example GEMINI_API_KEY.'
       );
     }
+
+    await syncSharedLimits();
 
     const deadline = startedAt + (request.deadlineMs ?? DEFAULT_DEADLINE_MS);
     const { maxGlobalRetries, retryDelayMs } = getEnvConfig().orchestrator;
@@ -138,8 +143,7 @@ class AIOrchestrator {
         }
 
         // Parallel requests may have found out that a model is overloaded or slow in the meantime.
-        const ready = queue.filter((ref) => healthManager.isAvailable(ref));
-        const ref = ready.find((candidate) => !healthManager.isSlow(candidate)) ?? ready[0];
+        const ref = healthManager.pickNext(queue);
 
         if (!ref) {
           if (running === 0) {
@@ -150,10 +154,11 @@ class AIOrchestrator {
 
         queue.splice(queue.indexOf(ref), 1);
         running += 1;
+        healthManager.recordStart(ref);
         const slowTimer = setTimeout(() => healthManager.recordSlow(ref), SLOW_AFTER_MS);
         controller.signal.addEventListener('abort', () => clearTimeout(slowTimer));
 
-        void this.callModel(ref, request, controller.signal).then(
+        void this.callModel(ref, request, controller.signal).finally(() => healthManager.recordEnd(ref)).then(
           (response) => {
             clearTimeout(slowTimer);
             running -= 1;
@@ -187,7 +192,7 @@ class AIOrchestrator {
           if (running < MAX_PARALLEL_ATTEMPTS) {
             startNext();
           }
-        }, HEDGE_DELAY_MS);
+        }, healthManager.getTotalRunning() > BUSY_REQUESTS ? BUSY_HEDGE_DELAY_MS : HEDGE_DELAY_MS);
       };
 
       startNext();
@@ -200,7 +205,7 @@ class AIOrchestrator {
     signal: AbortSignal
   ): Promise<AIResponse> {
     const startedAt = Date.now();
-    const raw = await this.clients[ref.provider].complete(request, ref, signal);
+    const raw = await (this.clients.get(ref.provider) as AIProviderClient).complete(request, ref, signal);
     let content = stripCodeFences(raw.content.trim());
     let parsed: unknown = null;
 

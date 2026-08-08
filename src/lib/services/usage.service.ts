@@ -154,6 +154,17 @@ export class UsageService {
     };
   }
 
+  /** Requests refused because an allowance was used up, for every server to learn from. */
+  static async getRecentLimits(since: Date) {
+    return prisma.usageLog.findMany({
+      where: { createdAt: { gte: since }, isRateLimitError: true },
+      orderBy: { createdAt: 'desc' },
+      distinct: ['provider', 'errorCode', 'errorMessage'],
+      take: 100,
+      select: { provider: true, errorMessage: true, createdAt: true },
+    });
+  }
+
   static async getRecentErrors(limit = 20) {
     return prisma.usageLog.findMany({
       where: { success: false },

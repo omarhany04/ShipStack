@@ -1,6 +1,7 @@
 import { isHexColor } from './color';
 import { FONTS } from './directions';
 import { getLabels } from './labels';
+import { MAX_CLIENT_RECORDS } from './schema';
 import { isKnownDirection } from './theme';
 import type {
   BrandBrief,
@@ -117,28 +118,41 @@ function parseSection(raw: RawObject): SiteSection | null {
   });
 }
 
+const PROFILE_KEYS = ['instagram', 'facebook', 'tiktok', 'linkedin'] as const;
+
+export function parseContact(value: unknown): SiteContent['contact'] {
+  const raw = asObject(value);
+  const email = cleanText(raw.email, 120);
+  const profiles = PROFILE_KEYS.map((key) => {
+    const url = cleanText(raw[key], 200);
+    return [key, url && /^https:\/\/[\w-]+(\.[\w-]+)+\/\S+$/i.test(url) ? url : undefined];
+  });
+  return compact({
+    email: email?.includes('@') ? email : undefined,
+    phone: cleanText(raw.phone, 40),
+    address: cleanText(raw.address, 200),
+    hours: cleanText(raw.hours, 160),
+    whatsapp: cleanText(raw.whatsapp, 40),
+    ...(Object.fromEntries(profiles) as SiteContent['contact']),
+  });
+}
+
 export function parseBrandBrief(value: unknown): BrandBrief | undefined {
   const raw = asObject(value);
   const displayName = cleanText(raw.displayName, 60);
   if (!displayName) {
     return undefined;
   }
-  const contact = asObject(raw.contact);
   const colors = asObject(raw.colors);
-  const email = cleanText(contact.email, 120);
   return {
     displayName,
     tagline: cleanText(raw.tagline, 140) ?? displayName,
     language: /^[a-z]{2}(-[A-Z]{2})?$/.test(String(raw.language)) ? String(raw.language) : 'en',
     photoSubject: cleanText(raw.photoSubject, 100) ?? 'office workspace',
-    contact: compact({
-      email: email?.includes('@') ? email : undefined,
-      phone: cleanText(contact.phone, 40),
-      address: cleanText(contact.address, 200),
-      hours: cleanText(contact.hours, 160),
-    }),
+    contact: parseContact(raw.contact),
     colors: compact({
       primary: isHexColor(colors.primary) ? colors.primary : undefined,
+      accent: isHexColor(colors.accent) ? colors.accent : undefined,
       background: isHexColor(colors.background) ? colors.background : undefined,
       mode: oneOf(colors.mode, ['light', 'dark'] as const),
     }),
@@ -151,7 +165,7 @@ function parseSamples(value: unknown) {
     Object.entries(asObject(value)).map(([model, rows]) => [
       model,
       asList(rows)
-        .slice(0, 20)
+        .slice(0, MAX_CLIENT_RECORDS)
         .map(
           (row) =>
             Object.fromEntries(
@@ -188,7 +202,6 @@ export function parseSiteSpec(value: unknown): SiteSpec | undefined {
     return undefined;
   }
 
-  const contact = asObject(content.contact);
   const language = cleanText(content.language, 10) ?? 'en';
   const links = (entries: unknown) => asList(entries).map(parseLink).filter((link): link is SiteLink => Boolean(link));
 
@@ -199,6 +212,7 @@ export function parseSiteSpec(value: unknown): SiteSpec | undefined {
       direction: theme.direction,
       mode,
       primary: theme.primary,
+      accent: isHexColor(theme.accent) ? theme.accent : undefined,
       background: isHexColor(theme.background) ? theme.background : undefined,
       corners,
       headingFont,
@@ -211,12 +225,7 @@ export function parseSiteSpec(value: unknown): SiteSpec | undefined {
       language,
       direction: content.direction === 'rtl' ? 'rtl' : 'ltr',
       logo: parseImage(content.logo),
-      contact: compact({
-        email: cleanText(contact.email, 120),
-        phone: cleanText(contact.phone, 40),
-        address: cleanText(contact.address, 200),
-        hours: cleanText(contact.hours, 160),
-      }),
+      contact: parseContact(content.contact),
       header: oneOf(content.header, HEADERS) ?? 'bar',
       footer: oneOf(content.footer, FOOTERS) ?? 'columns',
       commerce: content.commerce === true,

@@ -33,8 +33,8 @@ export interface BrandBrief {
   tagline: string;
   language: string;
   photoSubject: string;
-  contact: { email?: string; phone?: string; address?: string; hours?: string };
-  colors: { primary?: string; background?: string; mode?: 'light' | 'dark' };
+  contact: SiteContent['contact'];
+  colors: { primary?: string; accent?: string; background?: string; mode?: 'light' | 'dark' };
   /** Design directions that suit the business, best first. */
   directions: string[];
 }
@@ -44,6 +44,8 @@ export interface SiteTheme {
   direction: string;
   mode: PaletteMode;
   primary: string;
+  /** Second brand colour, such as the gold in "navy and gold". */
+  accent?: string;
   background?: string;
   corners: Corners;
   headingFont: string;

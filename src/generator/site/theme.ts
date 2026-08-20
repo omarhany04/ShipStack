@@ -1,5 +1,5 @@
 import { buildPalette, hexToOklch, isHexColor, type ToneTokens } from './color';
-import { DIRECTION_IDS, DIRECTIONS, FONTS } from './directions';
+import { DIRECTION_IDS, DIRECTIONS, FONTS, type Motion } from './directions';
 import { createRandom, pick, shuffle } from './random';
 import type { BrandBrief, Corners, PaletteMode, SiteTheme } from './types';
 
@@ -17,6 +17,23 @@ const CARD_STYLES = {
   outline: { border: '1px', shadow: 'none' },
   bold: { border: '2px', shadow: 'none' },
   raised: { border: '0px', shadow: '0 1px 2px rgb(0 0 0 / 0.05), 0 18px 44px -18px rgb(0 0 0 / 0.16)' },
+};
+
+const MOTIONS: Record<Motion, { time: string; ease: string; shift: string; scale: string; clip: string }> = {
+  rise: { time: '0.75s', ease: 'cubic-bezier(0.2, 0.7, 0.2, 1)', shift: '1.75rem', scale: '1', clip: 'inset(0)' },
+  drift: { time: '1.15s', ease: 'cubic-bezier(0.25, 0.6, 0.3, 1)', shift: '0.6rem', scale: '1', clip: 'inset(0)' },
+  slide: { time: '0.8s', ease: 'cubic-bezier(0.16, 1, 0.3, 1)', shift: '3rem', scale: '1', clip: 'inset(0 0 100% 0)' },
+  snap: { time: '0.5s', ease: 'cubic-bezier(0.16, 1, 0.3, 1)', shift: '2.5rem', scale: '1', clip: 'inset(100% 0 0 0)' },
+  pop: { time: '0.65s', ease: 'cubic-bezier(0.3, 1.35, 0.5, 1)', shift: '1.25rem', scale: '0.95', clip: 'inset(0)' },
+  unveil: { time: '1.1s', ease: 'cubic-bezier(0.65, 0, 0.15, 1)', shift: '1rem', scale: '1', clip: 'inset(0 0 100% 0)' },
+};
+/** Quiet surface behind heroes that open with type instead of a photo. */
+const BACKDROPS: Record<string, [image: string, size: string]> = {
+  swiss: ['linear-gradient(to right, var(--line) 1px, transparent 1px)', 'calc(100% / 12) 100%'],
+  signal: ['radial-gradient(60% 55% at 50% 0%, color-mix(in oklab, var(--accent-ink) 18%, transparent), transparent)', '100% 100%'],
+  studio: ['radial-gradient(45% 60% at 85% 10%, color-mix(in oklab, var(--accent-ink) 22%, transparent), transparent), radial-gradient(40% 50% at 10% 90%, color-mix(in oklab, var(--accent-ink) 12%, transparent), transparent)', '100% 100%'],
+  soft: ['radial-gradient(color-mix(in oklab, var(--accent-ink) 22%, transparent) 1.5px, transparent 1.5px)', '1.75rem 1.75rem'],
+  coast: ['linear-gradient(to bottom, color-mix(in oklab, var(--accent-ink) 12%, transparent), transparent 70%)', '100% 100%'],
 };
 
 export function isArabicScript(language: string) {
@@ -48,6 +65,7 @@ export function createTheme(seed: number, brand: BrandBrief, recentDirections: s
     direction,
     mode: matching.length > 0 ? pick(random, matching) : wantsDark ? 'night' : 'white',
     primary: isHexColor(brand.colors.primary) ? brand.colors.primary : pick(random, FALLBACK_COLORS),
+    ...(isHexColor(brand.colors.accent) ? { accent: brand.colors.accent } : {}),
     background,
     corners,
     headingFont,
@@ -87,9 +105,11 @@ function getNearestWeight(font: string, weight: number) {
 
 export function renderThemeCss(theme: SiteTheme, language: string) {
   const direction = DIRECTIONS[theme.direction];
-  const palette = buildPalette(theme.mode, theme.primary, theme.background);
+  const palette = buildPalette(theme.mode, theme.primary, theme.background, theme.accent);
   const radii = CORNER_RADII[theme.corners];
   const card = CARD_STYLES[direction.card];
+  const motion = MOTIONS[direction.motion];
+  const [backdrop, backdropSize] = BACKDROPS[theme.direction] ?? ['none', 'auto'];
   const isArabic = isArabicScript(language);
 
   const root = toBlock(':root', {
@@ -108,6 +128,14 @@ export function renderThemeCss(theme: SiteTheme, language: string) {
     'radius-field': radii.field,
     'card-border': card.border,
     'card-shadow': card.shadow,
+    'motion-time': motion.time,
+    'motion-ease': motion.ease,
+    'motion-shift': motion.shift,
+    'motion-scale': motion.scale,
+    'picture-clip': motion.clip,
+    'picture-opacity': motion.clip === 'inset(0)' ? '0' : '1',
+    backdrop,
+    'backdrop-size': backdropSize,
   });
   const scheme = `html {\n  color-scheme: ${isDarkTheme(theme) ? 'dark' : 'light'};\n}`;
   const photo = toBlock('.hero-photo,\n.site-header-overlay', {
@@ -146,4 +174,14 @@ export function renderFontSetup(theme: SiteTheme, language: string) {
     .join('\n\n');
 
   return { imports: `import { ${imports} } from 'next/font/google';`, setup };
+}
+
+/** Stylesheet address for the fonts of a theme, for pages that are shown without a build. */
+export function getFontsUrl(theme: SiteTheme) {
+  const families = [...new Set([theme.headingFont, theme.bodyFont])].map((family) => {
+    const { weights, range } = FONTS[family] ?? {};
+    const axis = weights ? weights.join(';') : range;
+    return `family=${family.replace(/ /g, '+')}${axis ? `:wght@${axis}` : ''}`;
+  });
+  return `https://fonts.googleapis.com/css2?${families.join('&')}&display=swap`;
 }

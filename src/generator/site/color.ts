@@ -108,17 +108,17 @@ function readableOn(background: string, hue: number) {
   return contrast(dark, background) > contrast(light, background) ? dark : light;
 }
 
-function buildTone(background: Oklch, primary: Oklch): ToneTokens {
+function buildTone(background: Oklch, primary: Oklch, second?: Oklch): ToneTokens {
   const bg = oklchToHex(background);
   const isLight = background.l > 0.6;
   const hue = background.c > 0.008 ? background.h : primary.h;
   const tint = Math.min(0.035, background.c + 0.012);
   const ink = ensureContrast({ l: isLight ? 0.2 : 0.96, c: isLight ? 0.025 : 0.01, h: hue }, bg, 10);
-  const accentInk = ensureContrast(primary, bg, TEXT_CONTRAST);
+  const accentInk = ensureContrast(second ?? primary, bg, TEXT_CONTRAST);
 
   // A button must stand out from the surface it sits on, not only from its own label.
-  const buttonStandsOut = contrast(oklchToHex(primary), bg) >= FIELD_CONTRAST;
-  const button = buttonStandsOut ? oklchToHex(primary) : ink;
+  const button =
+    [primary, second].flatMap((color) => (color ? [oklchToHex(color)] : [])).find((color) => contrast(color, bg) >= FIELD_CONTRAST) ?? ink;
   const buttonInk = readableOn(button, primary.h);
   const buttonBackground =
     contrast(button, buttonInk) >= TEXT_CONTRAST
@@ -150,7 +150,9 @@ const MODE_BACKGROUNDS: Record<PaletteMode, { l: number; c: number }> = {
   deep: { l: 0.235, c: 0.05 },
 };
 
-export function buildPalette(mode: PaletteMode, primaryHex: string, backgroundHex?: string) {
+/** The second colour marks details, and buttons wherever the main colour would disappear. */
+export function buildPalette(mode: PaletteMode, primaryHex: string, backgroundHex?: string, secondHex?: string) {
+  const second = secondHex ? hexToOklch(secondHex) : undefined;
   const primary = hexToOklch(primaryHex);
   const hue = primary.h;
   const isNeutral = primary.c < 0.02;
@@ -173,10 +175,10 @@ export function buildPalette(mode: PaletteMode, primaryHex: string, backgroundHe
   const accentSurface = ensureReadableSurface(accent);
 
   return {
-    base: buildTone(base, primary),
-    tint: buildTone(tint, primary),
-    inverse: buildTone(inverse, primary),
-    accent: buildAccentTone(accentSurface),
+    base: buildTone(base, primary, second),
+    tint: buildTone(tint, primary, second),
+    inverse: buildTone(inverse, primary, second),
+    accent: buildAccentTone(accentSurface, second),
   };
 }
 
@@ -194,11 +196,14 @@ function ensureReadableSurface(color: Oklch) {
   return current;
 }
 
-function buildAccentTone(surface: Oklch): ToneTokens {
+function buildAccentTone(surface: Oklch, second?: Oklch): ToneTokens {
   const bg = oklchToHex(surface);
   const ink = readableOn(bg, surface.h);
   const isLight = contrast(bg, '#000000') > contrast(bg, '#ffffff');
   const shift = isLight ? -1 : 1;
+  const secondHex = second && oklchToHex(second);
+  const button = secondHex && contrast(secondHex, bg) >= FIELD_CONTRAST ? secondHex : ink;
+  const buttonInk = contrast(button, bg) >= TEXT_CONTRAST ? bg : readableOn(button, surface.h);
   return {
     bg,
     ink,
@@ -206,8 +211,8 @@ function buildAccentTone(surface: Oklch): ToneTokens {
     line: oklchToHex({ ...surface, l: surface.l + shift * 0.12 }),
     card: oklchToHex({ ...surface, l: surface.l + shift * 0.05 }),
     'accent-ink': ink,
-    'btn-bg': ink,
-    'btn-ink': contrast(ink, bg) >= TEXT_CONTRAST ? bg : readableOn(ink, surface.h),
+    'btn-bg': button,
+    'btn-ink': buttonInk,
     'field-line': ensureContrast({ ...surface, l: surface.l + shift * 0.2 }, bg, FIELD_CONTRAST),
   };
 }

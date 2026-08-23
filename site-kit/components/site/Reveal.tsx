@@ -10,10 +10,13 @@ export function Reveal({
   children,
   className = '',
   delay = 0,
+  kind = 'content',
 }: {
   children: ReactNode;
   className?: string;
   delay?: number;
+  /** Pictures can be uncovered instead of faded in, depending on the design direction. */
+  kind?: 'content' | 'picture';
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -46,7 +49,7 @@ export function Reveal({
   return (
     <div
       ref={ref}
-      className={`reveal ${className}`}
+      className={`reveal ${kind === 'picture' ? 'reveal-picture' : ''} ${className}`}
       style={{ '--reveal-delay': `${delay}ms` } as CSSProperties}
     >
       {children}

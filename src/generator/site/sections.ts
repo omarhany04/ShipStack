@@ -29,7 +29,7 @@ export interface SectionContext {
 }
 
 export const VARIANTS: Record<SectionType, string[]> = {
-  hero: ['fullbleed', 'split', 'editorial', 'collage', 'centered', 'poster', 'framed', 'strip'],
+  hero: ['fullbleed', 'split', 'editorial', 'collage', 'centered', 'poster', 'framed', 'strip', 'reel'],
   marquee: ['scroll', 'row'],
   features: ['cards', 'bento', 'rows', 'list', 'media'],
   gallery: ['mosaic', 'rail', 'columns'],
@@ -58,11 +58,11 @@ const TITLED_TYPES: SectionType[] = ['hero', 'story', 'quote', 'cta', 'contact',
 
 /** Variants that show the section's own photo. */
 const PHOTO_VARIANTS = new Set([
-  'hero:fullbleed', 'hero:split', 'hero:editorial', 'hero:collage', 'hero:centered', 'hero:poster', 'hero:framed', 'hero:strip',
+  'hero:fullbleed', 'hero:split', 'hero:editorial', 'hero:collage', 'hero:centered', 'hero:poster', 'hero:framed', 'hero:strip', 'hero:reel',
   'hero:page-banner', 'hero:page-aside', 'features:bento', 'features:media', 'story:side', 'story:overlap', 'story:statement',
   'quote:photo', 'process:photo', 'cta:photo', 'cta:panel', 'contact:photo',
 ]);
-const PORTRAIT_VARIANTS = new Set(['hero:split', 'hero:poster', 'hero:collage', 'hero:strip', 'features:media', 'story:side', 'process:photo']);
+const PORTRAIT_VARIANTS = new Set(['hero:split', 'hero:poster', 'hero:collage', 'hero:strip', 'hero:reel', 'features:media', 'story:side', 'process:photo']);
 
 export function getProblem(raw: RawObject): string | null {
   const type = oneOf(raw.type, SECTION_TYPES);
@@ -254,7 +254,7 @@ function attachImages(section: SiteSection, raw: RawObject, context: SectionCont
     section.image = resolveImage(raw.photo, alt, PORTRAIT_VARIANTS.has(key) ? 'p' : 'l', context, true);
   }
 
-  const wanted = section.type === 'gallery' ? 7 : key === 'hero:strip' ? 3 : key === 'hero:collage' ? 2 : 0;
+  const wanted = section.type === 'gallery' ? 7 : key === 'hero:strip' || key === 'hero:reel' ? 3 : key === 'hero:collage' ? 2 : 0;
   const references: unknown[] = [...(Array.isArray(raw.photos) ? raw.photos : []), raw.photo, context.photoSubject].filter(Boolean);
   for (let index = 0; countImages(section) < wanted && index < references.length * wanted; index += 1) {
     const image = resolveImage(references[index % references.length], alt, section.type === 'gallery' ? 'l' : 'p', context, false);

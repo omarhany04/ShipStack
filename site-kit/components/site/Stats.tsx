@@ -1,4 +1,5 @@
 import type { SiteSection } from '@/content/types';
+import { CountUp } from './CountUp';
 import { Reveal } from './Reveal';
 import { SectionHeading, SectionShell } from './Section';
 
@@ -17,7 +18,9 @@ export function Stats({ section }: { section: SiteSection }) {
             {items.map((item) => (
               <div key={item.title} className="flex items-baseline justify-between gap-6 py-6">
                 <dt className="text-soft">{item.title}</dt>
-                <dd className="stat-value text-end text-4xl sm:text-5xl">{item.value}</dd>
+                <dd className="stat-value text-end text-4xl sm:text-5xl">
+                  <CountUp value={item.value ?? ''} />
+                </dd>
               </div>
             ))}
           </dl>
@@ -33,7 +36,9 @@ export function Stats({ section }: { section: SiteSection }) {
         {items.map((item, index) => (
           <Reveal key={item.title} delay={index * 70} className="flex flex-col-reverse justify-end border-t border-line pt-6">
             <dt className="mt-3 text-soft">{item.title}</dt>
-            <dd className="stat-value text-4xl sm:text-6xl">{item.value}</dd>
+            <dd className="stat-value text-4xl sm:text-6xl">
+              <CountUp value={item.value ?? ''} />
+            </dd>
           </Reveal>
         ))}
       </dl>

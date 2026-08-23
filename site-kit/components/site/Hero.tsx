@@ -1,3 +1,4 @@
+import { Fragment, type CSSProperties } from 'react';
 import type { SiteSection } from '@/content/types';
 import { Picture } from './Picture';
 import { Actions } from './Section';
@@ -5,25 +6,44 @@ import { Actions } from './Section';
 function Title({ section, className = '' }: { section: SiteSection; className?: string }) {
   const isLong = (section.title?.length ?? 0) > 46;
   return (
-    <h1 className={`${isLong ? 'display display-long' : 'display'} ${className}`}>{section.title}</h1>
+    <h1 className={`${isLong ? 'display display-long' : 'display'} ${className}`}>
+      <Words text={section.title ?? ''} />
+    </h1>
   );
 }
 
+/** Brings a headline in word by word. */
+function Words({ text }: { text: string }) {
+  const words = text.split(/\s+/).filter(Boolean);
+  // Separate boxes would change the reading order of a title that mixes two scripts.
+  const isMixed = /[\u0600-\u06FF]/.test(text) && /[a-z]/i.test(text);
+  if (isMixed || words.length > 16) {
+    return <span className="enter block">{text}</span>;
+  }
+  return words.map((word, index) => (
+    <Fragment key={index}>
+      <span className="word" style={{ '--i': index } as CSSProperties}>
+        {word}
+      </span>{' '}
+    </Fragment>
+  ));
+}
+
 function Eyebrow({ section }: { section: SiteSection }) {
-  return section.eyebrow ? <p className="eyebrow mb-5">{section.eyebrow}</p> : null;
+  return section.eyebrow ? <p className="eyebrow enter mb-5">{section.eyebrow}</p> : null;
 }
 
 function Fullbleed({ section }: { section: SiteSection }) {
   return (
     <section className="hero-photo relative flex min-h-[min(92svh,58rem)] items-end overflow-hidden">
-      <Picture image={section.image} priority className="absolute inset-0 h-full w-full" />
+      <Picture image={section.image} priority className="hero-image absolute inset-0 h-full w-full" />
       <div className="hero-scrim absolute inset-0" />
       <div className="wrap relative pb-14 pt-40 sm:pb-20">
         <Eyebrow section={section} />
         <Title section={section} className="max-w-5xl" />
         <div className="mt-7 flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-          <p className="lead max-w-xl">{section.text}</p>
-          <Actions section={section} className="shrink-0" />
+          <p className="lead enter enter-late max-w-xl">{section.text}</p>
+          <Actions section={section} className="enter enter-late shrink-0" />
         </div>
       </div>
     </section>
@@ -36,11 +56,11 @@ function Split({ section }: { section: SiteSection }) {
       <div className="hero-split-copy flex flex-col justify-center py-16 lg:py-24">
         <Eyebrow section={section} />
         <Title section={section} />
-        <p className="lead mt-7 max-w-lg">{section.text}</p>
-        <Actions section={section} className="mt-9" />
+        <p className="lead enter enter-late mt-7 max-w-lg">{section.text}</p>
+        <Actions section={section} className="enter enter-late mt-9" />
       </div>
-      <div className="relative min-h-[24rem] lg:min-h-full">
-        <Picture image={section.image} priority sizes="(min-width: 1024px) 50vw, 100vw" className="absolute inset-0 h-full w-full" />
+      <div className="relative min-h-[24rem] overflow-hidden lg:min-h-full">
+        <Picture image={section.image} priority sizes="(min-width: 1024px) 50vw, 100vw" className="hero-image absolute inset-0 h-full w-full" />
       </div>
     </section>
   );
@@ -56,8 +76,8 @@ function Editorial({ section }: { section: SiteSection }) {
             <Title section={section} />
           </div>
           <div className="lg:col-span-4 lg:pb-3">
-            <p className="lead">{section.text}</p>
-            <Actions section={section} className="mt-7" />
+            <p className="lead enter enter-late">{section.text}</p>
+            <Actions section={section} className="enter enter-late mt-7" />
           </div>
         </div>
       </div>
@@ -76,8 +96,8 @@ function Collage({ section }: { section: SiteSection }) {
         <div className="lg:col-span-5">
           <Eyebrow section={section} />
           <Title section={section} />
-          <p className="lead mt-7">{section.text}</p>
-          <Actions section={section} className="mt-9" />
+          <p className="lead enter enter-late mt-7">{section.text}</p>
+          <Actions section={section} className="enter enter-late mt-9" />
         </div>
         <div className="grid grid-cols-6 grid-rows-6 gap-3 sm:gap-5 lg:col-span-7 lg:h-[38rem]">
           <Picture image={first} priority sizes="50vw" className="media col-span-4 row-span-6 h-full min-h-[22rem] w-full" />
@@ -91,13 +111,13 @@ function Collage({ section }: { section: SiteSection }) {
 
 function Centered({ section }: { section: SiteSection }) {
   return (
-    <section className={`tone-${section.tone} pt-16 text-center sm:pt-24`}>
+    <section className={`tone-${section.tone} hero-backdrop pt-16 text-center sm:pt-24`}>
       <div className="wrap">
         <Eyebrow section={section} />
         <Title section={section} className="mx-auto max-w-5xl" />
-        <p className="lead mx-auto mt-7 max-w-2xl">{section.text}</p>
-        <Actions section={section} className="mt-9 justify-center" />
-        <Picture image={section.image} priority className="media mt-14 aspect-[4/3] w-full sm:aspect-[2/1]" />
+        <p className="lead enter enter-late mx-auto mt-7 max-w-2xl">{section.text}</p>
+        <Actions section={section} className="enter enter-late mt-9 justify-center" />
+        <Picture image={section.image} priority className="media enter enter-late mt-14 aspect-[4/3] w-full sm:aspect-[2/1]" />
       </div>
     </section>
   );
@@ -113,8 +133,8 @@ function Poster({ section }: { section: SiteSection }) {
             <Title section={section} />
           </div>
           <div className="max-w-md">
-            <p className="lead">{section.text}</p>
-            <Actions section={section} className="mt-7" />
+            <p className="lead enter enter-late">{section.text}</p>
+            <Actions section={section} className="enter enter-late mt-7" />
           </div>
         </div>
         <div className="relative min-h-[22rem] lg:col-span-5">
@@ -129,13 +149,13 @@ function Framed({ section }: { section: SiteSection }) {
   return (
     <section className={`tone-${section.tone} p-3 sm:p-5`}>
       <div className="hero-photo media relative flex min-h-[min(84svh,52rem)] items-center justify-center overflow-hidden text-center">
-        <Picture image={section.image} priority className="absolute inset-0 h-full w-full" />
+        <Picture image={section.image} priority className="hero-image absolute inset-0 h-full w-full" />
         <div className="hero-scrim hero-scrim-even absolute inset-0" />
         <div className="relative max-w-5xl px-6 py-20">
           <Eyebrow section={section} />
           <Title section={section} />
-          <p className="lead mx-auto mt-6 max-w-xl">{section.text}</p>
-          <Actions section={section} className="mt-9 justify-center" />
+          <p className="lead enter enter-late mx-auto mt-6 max-w-xl">{section.text}</p>
+          <Actions section={section} className="enter enter-late mt-9 justify-center" />
         </div>
       </div>
     </section>
@@ -149,8 +169,8 @@ function Strip({ section }: { section: SiteSection }) {
       <div className="wrap">
         <Title section={section} className="max-w-6xl" />
         <div className="mt-8 flex flex-col gap-7 sm:flex-row sm:items-center sm:justify-between">
-          <p className="lead max-w-xl">{section.text}</p>
-          <Actions section={section} className="shrink-0" />
+          <p className="lead enter enter-late max-w-xl">{section.text}</p>
+          <Actions section={section} className="enter enter-late shrink-0" />
         </div>
       </div>
       <div className="mt-14 grid grid-cols-2 gap-3 px-3 sm:gap-5 sm:px-5 lg:grid-cols-4">
@@ -168,14 +188,44 @@ function Strip({ section }: { section: SiteSection }) {
   );
 }
 
+function Reel({ section }: { section: SiteSection }) {
+  const images = [section.image, ...(section.images ?? [])].filter(Boolean);
+  const columns = [images.filter((_, index) => index % 2 === 0), images.filter((_, index) => index % 2 === 1)];
+  return (
+    <section className={`tone-${section.tone} overflow-hidden`}>
+      <div className="wrap grid items-center gap-12 pt-14 lg:min-h-[min(88svh,54rem)] lg:grid-cols-12 lg:pt-0">
+        <div className="lg:col-span-6 lg:py-20">
+          <Eyebrow section={section} />
+          <Title section={section} />
+          <p className="lead enter enter-late mt-7 max-w-xl">{section.text}</p>
+          <Actions section={section} className="enter enter-late mt-9" />
+        </div>
+        <div className="reel grid h-[26rem] grid-cols-2 gap-3 overflow-hidden sm:gap-5 lg:col-span-6 lg:h-[min(88svh,54rem)]">
+          {columns.map((column, index) => (
+            <div key={index} className={`reel-column flex flex-col ${index ? 'reel-column-down' : ''}`}>
+              {[...column, ...column, ...column, ...column].map((image, position) => (
+                <div key={position} aria-hidden={position >= column.length || undefined} className="pb-3 sm:pb-5">
+                  <Picture image={image} priority={position < 2} sizes="(min-width: 1024px) 25vw, 50vw" className="media aspect-[3/4] w-full" />
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function PageBanner({ section }: { section: SiteSection }) {
   return (
     <section className="hero-photo relative flex min-h-[24rem] items-end overflow-hidden sm:min-h-[30rem]">
-      <Picture image={section.image} priority className="absolute inset-0 h-full w-full" />
+      <Picture image={section.image} priority className="hero-image absolute inset-0 h-full w-full" />
       <div className="hero-scrim absolute inset-0" />
       <div className="wrap relative pb-12 pt-36">
-        <h1 className="display display-page max-w-4xl">{section.title}</h1>
-        <p className="lead mt-5 max-w-2xl">{section.text}</p>
+        <h1 className="display display-page max-w-4xl">
+          <Words text={section.title ?? ''} />
+        </h1>
+        <p className="lead enter enter-late mt-5 max-w-2xl">{section.text}</p>
       </div>
     </section>
   );
@@ -183,10 +233,12 @@ function PageBanner({ section }: { section: SiteSection }) {
 
 function PageSimple({ section }: { section: SiteSection }) {
   return (
-    <section className={`tone-${section.tone} pb-6 pt-16 sm:pt-24`}>
+    <section className={`tone-${section.tone} hero-backdrop pb-6 pt-16 sm:pt-24`}>
       <div className="wrap grid gap-6 lg:grid-cols-12 lg:items-end">
-        <h1 className="display display-page lg:col-span-7">{section.title}</h1>
-        <p className="lead lg:col-span-5 lg:pb-2">{section.text}</p>
+        <h1 className="display display-page lg:col-span-7">
+          <Words text={section.title ?? ''} />
+        </h1>
+        <p className="lead enter enter-late lg:col-span-5 lg:pb-2">{section.text}</p>
       </div>
     </section>
   );
@@ -198,8 +250,10 @@ function PageAside({ section }: { section: SiteSection }) {
       <div className="wrap grid gap-10 py-14 lg:grid-cols-12 lg:items-center lg:py-20">
         <div className="lg:col-span-7">
           <Eyebrow section={section} />
-          <h1 className="display display-page">{section.title}</h1>
-          <p className="lead mt-6 max-w-xl">{section.text}</p>
+          <h1 className="display display-page">
+            <Words text={section.title ?? ''} />
+          </h1>
+          <p className="lead enter enter-late mt-6 max-w-xl">{section.text}</p>
           <Actions section={section} className="mt-8" />
         </div>
         <Picture image={section.image} priority sizes="(min-width: 1024px) 40vw, 100vw" className="media aspect-[4/3] w-full lg:col-span-5" />
@@ -217,6 +271,7 @@ const VARIANTS = {
   poster: Poster,
   framed: Framed,
   strip: Strip,
+  reel: Reel,
   'page-banner': PageBanner,
   'page-simple': PageSimple,
   'page-aside': PageAside,

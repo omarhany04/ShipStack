@@ -17,7 +17,7 @@ function Cards({ section, items }: { section: SiteSection; items: SectionItem[] 
       <div className={`mt-12 grid gap-4 sm:gap-6 ${gridColumns(items.length)}`}>
         {items.map((item, index) => (
           <Reveal key={item.title} delay={(index % 3) * 80}>
-            <article className="card flex h-full flex-col p-7">
+            <article className="card card-hover flex h-full flex-col p-7">
               <Icon name={item.icon} className="h-7 w-7 text-accent-ink" />
               <h3 className="heading-3 mt-8">{item.title}</h3>
               <p className="mt-3 text-soft">{item.text}</p>
@@ -50,7 +50,7 @@ function Bento({ section, items }: { section: SiteSection; items: SectionItem[] 
         <div className="grid gap-4">
           {side.map((item, index) => (
             <Reveal key={item.title} delay={80}>
-              <article className={`card flex h-full flex-col justify-between p-7 ${index === 0 ? 'tone-accent' : ''}`}>
+              <article className={`card card-hover flex h-full flex-col justify-between p-7 ${index === 0 ? 'tone-accent' : ''}`}>
                 <Icon name={item.icon} className="h-7 w-7" />
                 <div className="mt-10">
                   <h3 className="heading-3">{item.title}</h3>
@@ -65,7 +65,7 @@ function Bento({ section, items }: { section: SiteSection; items: SectionItem[] 
         <div className={`mt-4 grid gap-4 ${bottom.length === 1 ? '' : bottom.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>
           {bottom.map((item) => (
             <Reveal key={item.title}>
-              <article className="card h-full p-7">
+              <article className="card card-hover h-full p-7">
                 <h3 className="heading-3">{item.title}</h3>
                 <p className="mt-2 text-soft">{item.text}</p>
               </article>
@@ -141,7 +141,7 @@ function Media({ section, items }: { section: SiteSection; items: SectionItem[] 
   return (
     <SectionShell section={section}>
       <div className="grid gap-12 lg:grid-cols-2 lg:gap-20">
-        <Reveal>
+        <Reveal kind="picture">
           <Picture image={section.image ?? items[0]?.image} sizes="(min-width: 1024px) 50vw, 100vw" className="media aspect-[4/5] h-full max-h-[48rem] w-full" />
         </Reveal>
         <div className="flex flex-col justify-center">

@@ -52,7 +52,7 @@ export function Pricing({ section }: { section: SiteSection }) {
       <div className={`mx-auto mt-14 grid gap-5 ${items.length === 2 ? 'max-w-4xl md:grid-cols-2' : items.length === 4 ? 'md:grid-cols-2 xl:grid-cols-4' : 'lg:grid-cols-3'}`}>
         {items.map((item, index) => (
           <Reveal key={item.title} delay={index * 70}>
-            <article className={`card flex h-full flex-col p-8 ${index === featuredIndex ? (section.tone === 'inverse' ? 'tone-accent' : 'tone-inverse') : ''}`}>
+            <article className={`card card-hover flex h-full flex-col p-8 ${index === featuredIndex ? (section.tone === 'inverse' ? 'tone-accent' : 'tone-inverse') : ''}`}>
               <h3 className="heading-3">{item.title}</h3>
               <p className="stat-value mt-5 text-4xl">{item.value}</p>
               <p className="mt-4 text-soft">{item.text}</p>

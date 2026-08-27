@@ -15,6 +15,7 @@ import { Marquee } from './Marquee';
 import { Pricing } from './Pricing';
 import { Process } from './Process';
 import { Quote } from './Quote';
+import { WhatsAppButton } from './Social';
 import { Stats } from './Stats';
 import { Story } from './Story';
 import { Team } from './Team';
@@ -55,6 +56,7 @@ export function SitePage({ route }: { route: string }) {
         })}
       </main>
       <Footer />
+      <WhatsAppButton />
     </Provider>
   );
 }

@@ -131,6 +131,13 @@ export interface SiteContent {
     phone?: string;
     address?: string;
     hours?: string;
+    /** Phone number with country code. */
+    whatsapp?: string;
+    /** Full addresses of the profiles. */
+    instagram?: string;
+    facebook?: string;
+    tiktok?: string;
+    linkedin?: string;
   };
   header: 'bar' | 'centered' | 'pill' | 'split';
   footer: 'columns' | 'statement' | 'compact';

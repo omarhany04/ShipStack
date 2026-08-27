@@ -7,7 +7,7 @@ export function Cta({ section }: { section: SiteSection }) {
   if (section.variant === 'photo' && section.image) {
     return (
       <section id={section.id} className="hero-photo relative overflow-hidden py-28 sm:py-40">
-        <Picture image={section.image} className="absolute inset-0 h-full w-full" />
+        <Picture image={section.image} className="drift absolute inset-0 h-full w-full" />
         <div className="hero-scrim hero-scrim-even absolute inset-0" />
         <Reveal className="wrap relative">
           <h2 className="heading-2 max-w-3xl">{section.title}</h2>

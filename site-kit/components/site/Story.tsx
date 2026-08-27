@@ -18,7 +18,7 @@ export function Story({ section }: { section: SiteSection }) {
     return (
       <SectionShell section={section}>
         <div className="grid lg:grid-cols-12 lg:items-center">
-          <Reveal className="lg:col-span-8 lg:col-start-1 lg:row-start-1">
+          <Reveal kind="picture" className="lg:col-span-8 lg:col-start-1 lg:row-start-1">
             <Picture image={section.image} sizes="(min-width: 1024px) 66vw, 100vw" className="media aspect-[4/3] w-full lg:aspect-[16/11]" />
           </Reveal>
           <Reveal delay={120} className="relative mx-4 -mt-16 lg:col-span-6 lg:col-start-7 lg:row-start-1 lg:mx-0 lg:mt-0">
@@ -44,7 +44,7 @@ export function Story({ section }: { section: SiteSection }) {
           </div>
         </Reveal>
         {section.image ? (
-          <Reveal className="mt-14">
+          <Reveal kind="picture" className="mt-14">
             <Picture image={section.image} className="media aspect-[16/9] w-full lg:aspect-[5/2]" />
           </Reveal>
         ) : null}
@@ -61,7 +61,7 @@ export function Story({ section }: { section: SiteSection }) {
           <Paragraphs text={section.text} className="lead mt-6" />
           <ActionLink link={section.cta} className="mt-9" />
         </Reveal>
-        <Reveal delay={100}>
+        <Reveal kind="picture" delay={100}>
           <Picture image={section.image} sizes="(min-width: 1024px) 50vw, 100vw" className="media aspect-[4/5] max-h-[44rem] w-full" />
         </Reveal>
       </div>

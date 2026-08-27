@@ -6,6 +6,7 @@ import type { SiteSection } from '@/content/types';
 import { Icon } from './Icon';
 import { Picture } from './Picture';
 import { SectionHeading, SectionShell } from './Section';
+import { getWhatsAppHref } from './Social';
 
 type Status = 'idle' | 'sending' | 'sent' | 'failed';
 
@@ -80,6 +81,7 @@ function Details() {
   const { contact, labels } = site;
   const rows = [
     contact.phone && { icon: 'phone', label: labels.phone, value: contact.phone, href: `tel:${contact.phone.replace(/[^+\d]/g, '')}` },
+    contact.whatsapp && { icon: 'whatsapp', label: 'WhatsApp', value: contact.whatsapp, href: getWhatsAppHref() },
     contact.email && { icon: 'mail', label: labels.email, value: contact.email, href: `mailto:${contact.email}` },
     contact.address && { icon: 'map', label: labels.address, value: contact.address, href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(contact.address)}` },
     contact.hours && { icon: 'clock', label: labels.hours, value: contact.hours, href: undefined },

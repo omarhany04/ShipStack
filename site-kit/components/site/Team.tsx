@@ -37,7 +37,9 @@ export function Team({ section }: { section: SiteSection }) {
         {items.map((item, index) => (
           <li key={item.title}>
             <Reveal delay={index * 70}>
-              <Picture image={item.image} sizes="(min-width: 1024px) 25vw, 50vw" className="media aspect-[4/5] w-full" />
+              <div className="media overflow-hidden">
+                <Picture image={item.image} sizes="(min-width: 1024px) 25vw, 50vw" className="aspect-[4/5] w-full transition duration-700 hover:scale-105" />
+              </div>
               <h3 className="heading-3 mt-5">{item.title}</h3>
               <p className="text-soft">{item.tag}</p>
             </Reveal>

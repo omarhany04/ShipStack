@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { site } from '@/content/site';
 import { ActionLink } from './Section';
+import { SocialLinks } from './Social';
 
 function ContactLines({ className = '' }: { className?: string }) {
   const { email, phone, address, hours } = site.contact;
@@ -49,6 +50,7 @@ export function Footer() {
         <div className="wrap flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <p className="brand">{site.name}</p>
           <Links className="flex flex-wrap gap-x-7 gap-y-2" />
+          <SocialLinks />
           <p className="text-sm text-soft">{legal}</p>
         </div>
       </footer>
@@ -63,6 +65,7 @@ export function Footer() {
             <div className="lg:col-span-6">
               <p className="heading-2 max-w-xl">{site.tagline}</p>
               <ActionLink link={site.action} className="mt-8" />
+              <SocialLinks className="mt-8" />
             </div>
             <ContactLines className="text-soft lg:col-span-3" />
             <Links className="space-y-2 lg:col-span-3" />
@@ -83,6 +86,7 @@ export function Footer() {
           <div className="lg:col-span-5">
             <p className="brand text-2xl">{site.name}</p>
             <p className="mt-4 max-w-sm text-soft">{site.tagline}</p>
+            <SocialLinks className="mt-6" />
           </div>
           <div className="lg:col-span-3">
             <h2 className="mb-4 font-semibold">{site.labels.explore}</h2>

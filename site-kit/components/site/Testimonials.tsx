@@ -73,7 +73,7 @@ export function Testimonials({ section }: { section: SiteSection }) {
       <div className="mt-12 gap-5 sm:columns-2 lg:columns-3">
         {items.map((item) => (
           <Reveal key={item.title} className="mb-5 break-inside-avoid">
-            <figure className="card p-7">
+            <figure className="card card-hover p-7">
               <blockquote className="mb-7 leading-relaxed">{item.text}</blockquote>
               <Person item={item} />
             </figure>

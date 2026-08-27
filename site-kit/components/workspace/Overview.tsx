@@ -79,7 +79,7 @@ export function Overview({ models }: { models: ModelMeta[] }) {
 
   return (
     <div className="space-y-10">
-      <dl className="grid grid-cols-2 gap-px overflow-hidden border border-line bg-line lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-px overflow-hidden border border-line bg-line lg:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] [&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*:last-child:nth-child(odd)]:col-span-1">
         {summaries.map(({ model, page }) => (
           <div key={model.slug} className="flex flex-col-reverse justify-end bg-page p-5">
             <dt className="mt-1 text-sm text-soft">{model.label}</dt>

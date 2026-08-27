@@ -24,7 +24,7 @@ export function Process({ section }: { section: SiteSection }) {
               ))}
             </ol>
           </div>
-          <Reveal className="lg:col-span-5">
+          <Reveal kind="picture" className="lg:col-span-5">
             <Picture image={section.image} sizes="(min-width: 1024px) 40vw, 100vw" className="media aspect-[4/5] w-full" />
           </Reveal>
         </div>

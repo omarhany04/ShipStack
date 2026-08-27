@@ -5,6 +5,7 @@ import { site } from '@/content/site';
 import type { SectionItem, SiteSection } from '@/content/types';
 import { AddToCart } from './Cart';
 import { Picture } from './Picture';
+import { Reveal } from './Reveal';
 import { ActionLink, SectionHeading, SectionShell } from './Section';
 
 function Filters({
@@ -63,8 +64,8 @@ function MenuList({ items }: { items: SectionItem[] }) {
 function Cards({ items }: { items: SectionItem[] }) {
   return (
     <div className={`mt-12 grid gap-x-6 gap-y-10 sm:grid-cols-2 ${items.length % 4 === 0 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
-      {items.map((item) => (
-        <article key={item.title} className="group">
+      {items.map((item, index) => (
+        <Reveal key={item.title} delay={(index % 3) * 70} className="group">
           <div className="media overflow-hidden">
             <Picture image={item.image} sizes="(min-width: 1024px) 33vw, 50vw" className="aspect-[4/5] w-full transition duration-700 group-hover:scale-105" />
           </div>
@@ -74,7 +75,7 @@ function Cards({ items }: { items: SectionItem[] }) {
           </div>
           <p className="mt-2 text-soft">{item.text}</p>
           <AddToCart item={item} className="mt-5" />
-        </article>
+        </Reveal>
       ))}
     </div>
   );
@@ -84,7 +85,7 @@ function Tiles({ items }: { items: SectionItem[] }) {
   return (
     <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:gap-6">
       {items.map((item) => (
-        <article key={item.title} className="card grid overflow-hidden sm:grid-cols-5">
+        <article key={item.title} className="card card-hover grid overflow-hidden sm:grid-cols-5">
           <Picture image={item.image} sizes="(min-width: 640px) 20vw, 100vw" className="aspect-[3/2] h-full w-full sm:col-span-2 sm:aspect-auto" />
           <div className="flex flex-col p-6 sm:col-span-3">
             {item.tag ? <p className="text-sm text-soft">{item.tag}</p> : null}

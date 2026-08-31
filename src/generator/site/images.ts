@@ -9,8 +9,12 @@ interface Photo {
   orientation: string;
 }
 
+/** Groups that show the surroundings of a subject, as "nature" in "house in nature". */
+const SCENERY = /mountains|beach|desert|city|farm|abstract/;
+
 const GROUPS = PHOTO_LIBRARY.map(([tags, photos]) => ({
   tags: tags.split(' '),
+  isScenery: SCENERY.test(tags),
   photos: photos.split(' ').map((entry): Photo => {
     const [id, orientation] = entry.split(':');
     return { id, orientation };
@@ -24,8 +28,11 @@ function normalizeWord(word: string) {
   return word.length > 3 ? word.replace(/ies$/, 'y').replace(/s$/, '') : word;
 }
 
+/** Normalised once, because every photo of every site is looked up here. */
+const GROUP_TAGS = GROUPS.map((group) => group.tags.map(normalizeWord));
+
 function scoreGroup(tags: string[], words: Set<string>) {
-  const matches = tags.filter((tag) => words.has(normalizeWord(tag))).length;
+  const matches = tags.filter((tag) => words.has(tag)).length;
   // Prefer the group that is mostly about the subject over one that merely mentions it.
   return matches === 0 ? 0 : matches + matches / tags.length;
 }
@@ -62,17 +69,21 @@ export class PhotoPicker {
 
   private rank(subject: string) {
     const words = new Set(subject.toLowerCase().split(/[^a-z]+/).filter(Boolean).map(normalizeWord));
-    return GROUPS.map((group) => ({ group, score: scoreGroup(group.tags, words) }))
+    return GROUPS.map((group, index) => ({ group, score: scoreGroup(GROUP_TAGS[index], words) }))
       .filter((entry) => entry.score > 0)
       .sort((left, right) => right.score - left.score);
   }
 
   private findFresh(subject: string): Photo[] | null {
     const ranked = this.rank(subject);
+    const isAboutScenery = ranked[0]?.group.isScenery;
     const minimum = (ranked[0]?.score ?? 0) * 0.45;
     for (const { group, score } of ranked) {
       if (score < minimum) {
         break;
+      }
+      if (group.isScenery && !isAboutScenery) {
+        continue;
       }
       const free = group.photos.filter((photo) => !this.used.has(photo.id));
       if (free.length > 0) {

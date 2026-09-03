@@ -5,7 +5,7 @@ import { buildPalette } from './color';
 import { SITE_KIT } from './kit.generated';
 import {
   DASHBOARD_ROUTE,
-  getFieldOptions,
+  describeModels,
   isPublicPage,
   pluralize,
   resolveModels,
@@ -115,26 +115,7 @@ ${blocks.join('\n\n')}
 
 function renderModelsFile(models: ResolvedModel[], site: SiteSpec) {
   const types = SITE_KIT[MODELS_FILE].replace(/^\/\/.*\n/, '').split('export const models')[0];
-  const slugs = new Map(models.map((model) => [model.name, model.slug]));
-  const meta = models.map((model) => ({
-    name: model.name,
-    key: model.key,
-    slug: model.slug,
-    label: model.label,
-    titleField: model.titleField,
-    fields: model.fields.map((field) => ({
-      name: field.name,
-      label: field.label,
-      type: field.type,
-      required: field.required,
-      relation: field.relation && slugs.get(field.relation),
-      options: getFieldOptions(field, site.samples[model.name] ?? []),
-    })),
-  }));
-  const navigation = [
-    { href: DASHBOARD_ROUTE, label: site.content.labels.workspace.overview },
-    ...models.map((model) => ({ href: `${DASHBOARD_ROUTE}/${model.slug}`, label: model.label })),
-  ];
+  const { meta, navigation } = describeModels(models, site);
 
   return `${types}export const models: ModelMeta[] = ${toSource(meta)};
 

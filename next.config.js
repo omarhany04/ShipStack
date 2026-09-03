@@ -22,6 +22,14 @@ const nextConfig = {
           },
         ],
       },
+      {
+        // The preview frame is sandboxed, so to the browser it is a different site.
+        source: '/site-preview/(.*)',
+        headers: [
+          { key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' },
+          { key: 'Access-Control-Allow-Origin', value: '*' },
+        ],
+      },
     ];
   },
 };

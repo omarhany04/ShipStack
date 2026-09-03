@@ -1,0 +1,21 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "incremental": false,
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": {
+      "@/content/site": ["./shims/site.ts"],
+      "@/lib/models": ["./shims/models.ts"],
+      "@/lib/prisma": ["./shims/prisma.ts"],
+      "@/content/types": ["../site-kit/content/types.ts"],
+      "@/components/site/*": ["../site-kit/components/site/*"],
+      "@/components/workspace/*": ["../site-kit/components/workspace/*"],
+      "@/lib/crud": ["../site-kit/lib/crud.ts"],
+      "@/*": ["../src/*"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx", "../next-env.d.ts"],
+  "exclude": []
+}

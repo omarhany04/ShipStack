@@ -7,3 +7,4 @@ coverage
 !.env.example
 *.tsbuildinfo
 prisma/*.db
+public/site-preview

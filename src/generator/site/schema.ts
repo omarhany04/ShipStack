@@ -6,7 +6,7 @@ import type {
   BlueprintPage,
 } from '@/validators/blueprint.validator';
 import { getLabels } from './labels';
-import type { SampleRecord } from './types';
+import type { SampleRecord, SiteSpec } from './types';
 
 export interface ResolvedField {
   name: string;
@@ -301,6 +301,66 @@ export function cleanSamples(raw: unknown, models: ResolvedModel[]): Record<stri
   return samples;
 }
 
+/** Records per table that a client can keep in the design itself. */
+export const MAX_CLIENT_RECORDS = 200;
+
+function getEmptyValue(field: ResolvedField): SampleRecord[string] {
+  if (!field.required) {
+    return field.type === 'boolean' ? false : null;
+  }
+  switch (field.type) {
+    case 'number':
+      return 0;
+    case 'boolean':
+      return false;
+    case 'date':
+      return new Date().toISOString();
+    default:
+      return '';
+  }
+}
+
+/**
+ * Fits records the client owns to the current fields. Nothing is dropped except records whose required
+ * parent is gone: a missing value stays empty, so an added field never costs the client their data.
+ */
+export function fitRecords(source: Record<string, unknown>, models: ResolvedModel[]): Record<string, SampleRecord[]> {
+  const records: Record<string, SampleRecord[]> = {};
+
+  for (const model of sortByDependency(models)) {
+    const rows = Array.isArray(source[model.name]) ? (source[model.name] as unknown[]) : [];
+    const ids = new Set<string>();
+    records[model.name] = rows.slice(0, MAX_CLIENT_RECORDS).flatMap((row): SampleRecord[] => {
+      if (!row || typeof row !== 'object') {
+        return [];
+      }
+      const values = row as Record<string, unknown>;
+      let id = typeof values.id === 'string' && /^[\w-]{1,60}$/.test(values.id) ? values.id : '';
+      for (let index = ids.size + 1; !id || ids.has(id); index += 1) {
+        id = `${model.key}-${index}`;
+      }
+
+      const record: SampleRecord = { id };
+      for (const field of model.fields) {
+        if (field.type === 'relation') {
+          const parents = records[field.relation ?? ''] ?? [];
+          const parent = parents.find((entry) => entry.id === values[field.name]) ?? (field.required ? parents[0] : undefined);
+          if (!parent && field.required) {
+            return [];
+          }
+          record[field.name] = parent?.id ?? null;
+        } else {
+          record[field.name] = toSampleValue(field, values[field.name]) ?? getEmptyValue(field);
+        }
+      }
+      ids.add(id);
+      return [record];
+    });
+  }
+
+  return records;
+}
+
 /** Short lists such as "status" become a select, using the values that already occur. */
 export function getFieldOptions(field: ResolvedField, samples: SampleRecord[]) {
   if (field.type !== 'string' || !/status|type|category|priority|stage|role|plan|level|department|channel/i.test(field.name)) {
@@ -308,4 +368,29 @@ export function getFieldOptions(field: ResolvedField, samples: SampleRecord[]) {
   }
   const values = [...new Set(samples.map((sample) => sample[field.name]).filter((value): value is string => typeof value === 'string'))];
   return values.length >= 2 ? values : undefined;
+}
+
+/** Model descriptions for the forms, tables, and menu of the workspace. */
+export function describeModels(models: ResolvedModel[], site: SiteSpec) {
+  const slugs = new Map(models.map((model) => [model.name, model.slug]));
+  const meta = models.map((model) => ({
+    name: model.name,
+    key: model.key,
+    slug: model.slug,
+    label: model.label,
+    titleField: model.titleField,
+    fields: model.fields.map((field) => ({
+      name: field.name,
+      label: field.label,
+      type: field.type,
+      required: field.required,
+      relation: field.relation && slugs.get(field.relation),
+      options: getFieldOptions(field, site.samples[model.name] ?? []),
+    })),
+  }));
+  const navigation = [
+    { href: DASHBOARD_ROUTE, label: site.content.labels.workspace.overview },
+    ...models.map((model) => ({ href: `${DASHBOARD_ROUTE}/${model.slug}`, label: model.label })),
+  ];
+  return { meta, navigation };
 }

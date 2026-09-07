@@ -33,7 +33,7 @@ A "logo" is placed in the header automatically. A "reference" shows the look the
     : '';
 }
 
-const PHOTO_GUIDE = `PHOTOS. A photo value is one subject copied from this list. Pick the closest match, vary them, and leave the photo out of an item when nothing on the list shows it:
+const PHOTO_GUIDE = `PHOTOS. A photo value is one subject copied from this list. Pick the closest match, vary them, and leave the photo out of an item when nothing on the list shows that very thing (no landscape for a building, no city view for a service). Products, dishes, rooms, and projects sell through pictures, so give each of them a photo whenever a subject fits:
 ${PHOTO_SUBJECTS.join(' | ')}`;
 
 export function buildDirectionGuide(uploads: DescribedImage[], recentDirections: string[]) {
@@ -133,7 +133,7 @@ export function buildEditPrompt(blueprint: Blueprint, spec: SiteSpec, request: s
   const current = {
     brand: { name: content.name, tagline: content.tagline, contact: content.contact, action: { label: content.action.label, to: content.action.href } },
     theme: {
-      direction: theme.direction, mode: theme.mode, primary: theme.primary, background: theme.background,
+      direction: theme.direction, mode: theme.mode, primary: theme.primary, accent: theme.accent, background: theme.background,
       corners: theme.corners, header: content.header, footer: content.footer,
     },
     pages: content.pages.map((page) => ({ route: page.route, name: page.name, sections: page.sections.map(summarizeSection) })),
@@ -153,14 +153,15 @@ ${JSON.stringify(current)}
 Return a patch with only the keys that change:
 {
   "summary": "one sentence in the language of the request, saying what changed",
-  "brand": { "name", "tagline", "contact": {}, "action": { "label", "to" } },
-  "theme": { "direction", "mode": "white | paper | tinted | night | deep", "primary": "#rrggbb", "background": "#rrggbb or null", "corners": "sharp | soft | round", "header": "bar | centered | pill | split", "footer": "columns | statement | compact" },
+  "brand": { "name", "tagline", "contact": { "email", "phone", "address", "hours", "whatsapp", "instagram", "facebook", "tiktok", "linkedin": only what the client gives, profiles as full https addresses, "" to remove one }, "action": { "label", "to" } },
+  "theme": { "direction", "mode": "white | paper | tinted | night | deep", "primary": "#rrggbb", "accent": "#rrggbb second colour or null", "background": "#rrggbb or null", "corners": "sharp | soft | round", "header": "bar | centered | pill | split", "footer": "columns | statement | compact" },
   "language": "ISO code, only when the client wants the whole site in another language. Then return every page fully rewritten.",
   "redesign": true only when the client wants a completely new look,
   "pages": [{ "route", "name", "description", "sections": [], "removeSections": ["section-id"] }],
   "removePages": ["/route"],
   "dataModels": [complete models to add or replace],
-  "removeModels": ["ModelName"]
+  "removeModels": ["ModelName"],
+  "addRecords": { "ModelName": [records with values for the fields, only when the client gives real entries to store] }
 }
 
 How pages work:

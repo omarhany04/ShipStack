@@ -13,8 +13,8 @@ Return ONLY one JSON object, no markdown, in this shape:
     "tagline": "up to 9 words, concrete, in the site language",
     "language": "ISO 639-1 code of the site language",
     "photoSubject": "3-5 English words naming what the photography shows",
-    "contact": { "email": "", "phone": "", "address": "", "hours": "" },
-    "colors": { "primary": "#rrggbb", "background": "#rrggbb or omit", "mode": "light | dark, or omit" },
+    "contact": { "email": "", "phone": "", "address": "", "hours": "", "whatsapp": "", "instagram": "https://...", "facebook": "https://...", "tiktok": "https://..." },
+    "colors": { "primary": "#rrggbb", "accent": "#rrggbb only when the client names a second colour, or omit", "background": "#rrggbb or omit", "mode": "light | dark, or omit" },
     "directions": ["four design direction ids, best first"]
   },
   "designNotes": "every visual preference the client stated, or an empty string",
@@ -28,7 +28,7 @@ Return ONLY one JSON object, no markdown, in this shape:
 }
 
 Rules:
-- Write the site in the language of the brief unless the brief asks for another one. Names, routes, and model names stay in Latin letters.
+- Write the site in the language the brief is written in, wherever the business is located, unless the brief asks for another language. Names, routes, and model names stay in Latin letters.
 - Keep the client's own name, facts, colours, and wishes exactly as given. When no name is given, invent a short, distinctive, believable one, not a pun or a compound of two generic nouns.
 - Fill "contact" only with details that appear in the brief. Never invent a phone number, email, address, or opening hours.
 - "primary" should come from the client's wishes, otherwise from the world of the subject: its materials, places, and products. Avoid default blue, purple gradients, and beige with terracotta. Only give "background" when the client asked for a background colour.

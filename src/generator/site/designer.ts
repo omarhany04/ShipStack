@@ -6,14 +6,16 @@ import { normalizeGeneratedRoute } from '@/lib/generated-route';
 import { validateBlueprint, type Blueprint, type BlueprintPage } from '@/validators/blueprint.validator';
 import { cleanClaims, cleanSections, dropInventedFacts, dropRepeatedQuestions } from './claims';
 import { isHexColor } from './color';
+import { composePage, composeSamples } from './composer';
 import { DIRECTIONS } from './directions';
 import { PhotoPicker } from './images';
 import { getLabels } from './labels';
-import { asList, asObject, cleanText, compact, oneOf, type RawObject } from './parse';
+import { asList, asObject, cleanText, compact, oneOf, parseContact, type RawObject } from './parse';
 import { buildEditPrompt, buildImageAnalysisPrompt, buildPagesPrompt, buildSamplesPrompt } from './prompts';
 import { createRandom, createSeed, pick } from './random';
 import {
   cleanSamples,
+  fitRecords,
   completeBlueprint,
   DASHBOARD_ROUTE,
   humanize,
@@ -21,6 +23,7 @@ import {
   isPublicPage,
   isWorkspaceRoute,
   resolveModels,
+  type ResolvedModel,
 } from './schema';
 import {
   assignTones,
@@ -46,6 +49,9 @@ import type {
 } from './types';
 
 const PAGES_PER_REQUEST = 3;
+/** After this long, ready-made copy is worth more to the client than a further wait. */
+const PAGES_DEADLINE_MS = 75_000;
+const SAMPLES_DEADLINE_MS = 40_000;
 const MIN_HOME_SECTIONS = 6;
 const MIN_PAGE_SECTIONS = 2;
 const MAX_NAVIGATION_LINKS = 5;
@@ -55,6 +61,10 @@ export interface DesignOptions {
   uploads?: DescribedImage[];
   /** Directions of the user's latest sites, which are skipped for variety. */
   recentDirections?: string[];
+  /** Skips the models and fills every page with ready-made copy. */
+  isOffline?: boolean;
+  /** The same seed gives the same theme, so a first draft and the finished site match. */
+  seed?: number;
 }
 
 export interface DesignResult {
@@ -78,7 +88,7 @@ interface RawPage {
 async function requestJson(
   task: AITask,
   prompt: string,
-  options: { maxTokens: number; temperature: number; validate?: (parsed: unknown) => string | null; images?: AIImageInput[] }
+  options: { maxTokens: number; temperature: number; deadlineMs?: number; validate?: (parsed: unknown) => string | null; images?: AIImageInput[] }
 ) {
   const response = await aiOrchestrator.execute({
     task,
@@ -285,7 +295,7 @@ async function writePages(
   brand: BrandBrief,
   pages: BlueprintPage[],
   allPages: BlueprintPage[],
-  options: Required<Pick<DesignOptions, 'brief' | 'uploads'>>,
+  options: Required<Pick<DesignOptions, 'brief' | 'uploads'>> & Pick<DesignOptions, 'isOffline'>,
   context: SectionContext
 ) {
   const warnings: string[] = [];
@@ -300,7 +310,10 @@ async function writePages(
   }
 
   const results = await Promise.all(
-    batches.map(async (batch) => {
+    batches.map(async (batch): Promise<RawObject> => {
+      if (options.isOffline) {
+        return {};
+      }
       const isHome = batch[0] === home;
       try {
         const { data } = await requestJson(
@@ -311,11 +324,13 @@ async function writePages(
             pages: batch,
             allPages,
             outline: isHome ? suggestOutline(blueprint.siteType ?? 'company', context.random) : undefined,
-            ...options,
+            brief: options.brief,
+            uploads: options.uploads,
           }),
           {
             maxTokens: 12_000,
             temperature: 0.95,
+            deadlineMs: PAGES_DEADLINE_MS,
             validate: (parsed) =>
               checkPages(parsed, batch.map((page) => page.route), isHome ? MIN_HOME_SECTIONS : MIN_PAGE_SECTIONS, clean) ??
               (isHome && !usesUploads(parsed, options.uploads) ? 'the client images are not used' : null),
@@ -328,7 +343,7 @@ async function writePages(
           error: error instanceof Error ? error.message : 'Unknown error',
         });
         warnings.push(
-          `The AI models were busy, so ${batch.map((page) => page.name).join(', ')} only has basic content. Ask for a follow-up change to complete it.`
+          `The AI models were busy, so ${batch.map((page) => page.name).join(', ')} uses ready-made copy for this kind of business. Ask for a follow-up change to make it more personal.`
         );
         return {};
       }
@@ -345,7 +360,10 @@ async function writePages(
   const built = pages.map((page) => {
     const raw: RawPage = written.find((entry) => entry.route === page.route) ?? {
       route: page.route,
-      sections: buildFallbackSections(page, blueprint, brand),
+      sections: clean(
+        composePage(page, { brief: options.brief, blueprint, brand, random: context.random }) ??
+          buildFallbackSections(page, blueprint, brand)
+      ),
     };
     const needsContact = context.contactHref === page.route || (page.route === '/' && context.contactHref === '/#contact');
     const description = raw.description || cleanClaims(page.description, source) || page.name;
@@ -355,26 +373,36 @@ async function writePages(
   return {
     pages: built,
     homeSections: written.find((page) => page.route === '/')?.sections,
-    action: home ? resolveLink(results[0].action, context) : undefined,
+    action: home ? (resolveLink(results[0].action, context) ?? getMainAction(built, context)) : undefined,
     warnings,
   };
 }
 
-async function writeSamples(blueprint: Blueprint, brand: BrandBrief) {
+/** The button of the home hero doubles as the one in the header when it leads to the contact form. */
+function getMainAction(pages: SitePage[], context: SectionContext) {
+  const cta = pages.find((page) => page.route === '/')?.sections[0]?.cta;
+  return cta?.href === context.contactHref ? cta : undefined;
+}
+
+async function writeSamples(blueprint: Blueprint, brand: BrandBrief, isOffline = false) {
   const models = resolveModels(blueprint);
   if (!models.some((model) => model.name !== INQUIRY_MODEL)) {
     return cleanSamples({}, models);
+  }
+  if (isOffline) {
+    return cleanSamples(composeSamples(blueprint, brand), models);
   }
   try {
     const { data } = await requestJson(AITask.SITE_DESIGN, buildSamplesPrompt(blueprint, brand, models), {
       maxTokens: 6000,
       temperature: 0.7,
+      deadlineMs: SAMPLES_DEADLINE_MS,
       validate: (parsed) =>
         Object.keys(asObject(asObject(parsed).records)).length > 0 ? null : 'no records were returned',
     });
     return cleanSamples(data.records, models);
   } catch {
-    return cleanSamples({}, models);
+    return cleanSamples(composeSamples(blueprint, brand), models);
   }
 }
 
@@ -400,7 +428,7 @@ export async function designSite(input: Blueprint, options: DesignOptions): Prom
   const uploads = options.uploads ?? [];
   const brand = input.brand ?? getFallbackBrand(input);
   const blueprint = completeBlueprint({ ...input, brand });
-  const seed = createSeed();
+  const seed = options.seed ?? createSeed();
   const theme = createTheme(seed, brand, options.recentDirections);
   const { headers, footers } = DIRECTIONS[theme.direction];
   const random = createRandom(seed + 1);
@@ -416,8 +444,8 @@ export async function designSite(input: Blueprint, options: DesignOptions): Prom
   });
 
   const [written, samples] = await Promise.all([
-    writePages(blueprint, brand, publicPages, publicPages, { brief: options.brief, uploads }, context),
-    writeSamples(blueprint, brand),
+    writePages(blueprint, brand, publicPages, publicPages, { brief: options.brief, uploads, isOffline: options.isOffline }, context),
+    writeSamples(blueprint, brand, options.isOffline),
   ]);
 
   placeUnusedUploads(written.pages, uploads);
@@ -503,15 +531,24 @@ function getCurrentBrand(blueprint: Blueprint, site: SiteSpec): BrandBrief {
   };
 }
 
-async function syncSamples(blueprint: Blueprint, site: SiteSpec, brand: BrandBrief) {
+/** Keeps the records of existing tables and writes starter records only for new ones. */
+async function syncSamples(blueprint: Blueprint, site: SiteSpec, brand: BrandBrief, patch: RawObject = {}) {
   const models = resolveModels(blueprint);
-  const isComplete = models.every((model) =>
-    model.fields.every((field) => (site.samples[model.name] ?? []).every((sample) => field.name in sample)) &&
-    (model.name === INQUIRY_MODEL || model.name in site.samples)
+  const replaced = asObject(patch.records);
+  const added = asObject(patch.addRecords);
+  const isNew = (model: ResolvedModel) =>
+    model.name !== INQUIRY_MODEL && !(model.name in site.samples) && !(model.name in replaced) && !(model.name in added);
+  const written = models.some(isNew) ? await writeSamples(blueprint, brand) : {};
+
+  return fitRecords(
+    Object.fromEntries(
+      models.map(({ name }) => [
+        name,
+        [...asList(replaced[name] ?? site.samples[name] ?? written[name]), ...asList(added[name])],
+      ])
+    ),
+    models
   );
-  return isComplete
-    ? Object.fromEntries(models.map((model) => [model.name, site.samples[model.name] ?? []]))
-    : writeSamples(blueprint, brand);
 }
 
 /** Refreshes everything derived from the page list: menu, links, and the blueprint's own pages. */
@@ -599,6 +636,7 @@ function patchTheme(theme: SiteTheme, raw: RawObject, language: string, language
     bodyFont,
     mode: mode ?? theme.mode,
     primary: isHexColor(raw.primary) ? raw.primary : theme.primary,
+    accent: isHexColor(raw.accent) ? raw.accent : raw.accent === '' || raw.accent === null ? undefined : theme.accent,
     background: isHexColor(raw.background) ? raw.background : keepsBackground ? theme.background : undefined,
     corners:
       oneOf(raw.corners, ['sharp', 'soft', 'round'] as const) ??
@@ -609,15 +647,29 @@ function patchTheme(theme: SiteTheme, raw: RawObject, language: string, language
 /** Applies a client request to an existing site. Anything the request does not touch is untouched. */
 export async function editSite(input: Blueprint, request: string, uploads: DescribedImage[]): Promise<EditResult> {
   const designed = input.site ? { blueprint: input, warnings: [] } : await designSite(input, { brief: input.description, uploads });
-  const blueprint = designed.blueprint;
-  const site = blueprint.site as SiteSpec;
-
-  const { data: patch, provider } = await requestJson(AITask.SITE_EDIT, buildEditPrompt(blueprint, site, request, uploads), {
+  const site = designed.blueprint.site as SiteSpec;
+  const { data: patch, provider } = await requestJson(AITask.SITE_EDIT, buildEditPrompt(designed.blueprint, site, request, uploads), {
     maxTokens: 16_000,
     temperature: 0.6,
     validate: (parsed) => checkPatch(parsed, site, uploads),
   });
 
+  return {
+    blueprint: await applySitePatch(designed.blueprint, patch, request, uploads),
+    warnings: designed.warnings,
+    summary: cleanText(patch.summary, 300) ?? '',
+    provider,
+  };
+}
+
+/** Puts a patch into a site. It comes from a model, or straight from the controls of the builder. */
+export async function applySitePatch(
+  blueprint: Blueprint,
+  patch: RawObject,
+  request: string,
+  uploads: DescribedImage[] = []
+): Promise<Blueprint> {
+  const site = blueprint.site as SiteSpec;
   const brandPatch = asObject(patch.brand);
   const themePatch = asObject(patch.theme);
   const contactPatch = asObject(brandPatch.contact);
@@ -632,7 +684,7 @@ export async function editSite(input: Blueprint, request: string, uploads: Descr
         {
           ...brand,
           language,
-          colors: { primary: patchedTheme.primary, background: patchedTheme.background },
+          colors: { primary: patchedTheme.primary, accent: patchedTheme.accent, background: patchedTheme.background },
         },
         [site.theme.direction]
       )
@@ -645,7 +697,9 @@ export async function editSite(input: Blueprint, request: string, uploads: Descr
   const rawPages = parseRawPages(patch)
     .filter((page) => !isWorkspaceRoute(page.route))
     .map((page) => ({ ...page, sections: cleanSections(page.sections, known) }));
-  const existingPages = site.content.pages.filter((page) => !removed.has(page.route));
+  const existingPages = renameInPages(site.content.pages, site.content.name, cleanText(brandPatch.name, 60)).filter(
+    (page) => !removed.has(page.route)
+  );
   const addedPages = rawPages.filter((page) => !removed.has(page.route) && !existingPages.some((entry) => entry.route === page.route));
   const context = createContext({
     theme,
@@ -680,15 +734,7 @@ export async function editSite(input: Blueprint, request: string, uploads: Descr
     ...site.content,
     name: cleanText(brandPatch.name, 60) ?? site.content.name,
     tagline: cleanText(brandPatch.tagline, 140) ?? site.content.tagline,
-    contact: compact({
-      ...site.content.contact,
-      ...compact({
-        email: cleanText(contactPatch.email, 120),
-        phone: cleanText(contactPatch.phone, 40),
-        address: cleanText(contactPatch.address, 200),
-        hours: cleanText(contactPatch.hours, 160),
-      }),
-    }),
+    contact: patchContact(site.content.contact, contactPatch),
     language,
     direction: isArabicScript(language) ? 'rtl' : 'ltr',
     labels: getLabels(language),
@@ -701,14 +747,24 @@ export async function editSite(input: Blueprint, request: string, uploads: Descr
   });
 
   const withModels = patchModels({ ...blueprint, brand: { ...brand, displayName: content.name, language, contact: content.contact } }, patch);
-  const samples = await syncSamples(withModels, site, { ...brand, language });
+  const samples = await syncSamples(withModels, site, { ...brand, language }, patch);
 
-  return {
-    blueprint: finishSite(withModels, { ...site, theme, content, samples }, pages, context),
-    warnings: designed.warnings,
-    summary: cleanText(patch.summary, 300) ?? '',
-    provider,
-  };
+  return finishSite(withModels, { ...site, theme, content, samples }, pages, context);
+}
+
+/** An empty value takes a detail off the site. A detail that is not mentioned stays. */
+function patchContact(current: SiteContent['contact'], raw: RawObject): SiteContent['contact'] {
+  const kept = Object.entries(current).filter(([key]) => raw[key] !== '');
+  return { ...Object.fromEntries(kept), ...parseContact(raw) };
+}
+
+/** The old name also appears in headings and paragraphs, so a new one replaces it there too. */
+function renameInPages(pages: SitePage[], from: string, to: string | undefined): SitePage[] {
+  if (!to || to === from || from.length < 4) {
+    return pages;
+  }
+  const inJson = (value: string) => JSON.stringify(value).slice(1, -1);
+  return JSON.parse(JSON.stringify(pages).replaceAll(inJson(from), () => inJson(to))) as SitePage[];
 }
 
 function patchPage(page: SitePage, raw: RawPage, context: SectionContext): SitePage {
@@ -759,6 +815,9 @@ function patchModels(blueprint: Blueprint, patch: RawObject): Blueprint {
   const changed = rawModels.length > 0
     ? (validateBlueprint({ ...blueprint, dataModels: rawModels }).blueprint?.dataModels ?? [])
     : [];
-  const kept = blueprint.dataModels.filter((model) => !removed.has(model.name) && !changed.some((entry) => entry.name === model.name));
-  return completeBlueprint({ ...blueprint, dataModels: [...kept, ...changed] });
+  const kept = blueprint.dataModels
+    .filter((model) => !removed.has(model.name))
+    .map((model) => changed.find((entry) => entry.name === model.name) ?? model);
+  const added = changed.filter((model) => !blueprint.dataModels.some((entry) => entry.name === model.name));
+  return completeBlueprint({ ...blueprint, dataModels: [...kept, ...added] });
 }

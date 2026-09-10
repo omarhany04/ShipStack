@@ -5,16 +5,18 @@ import { isImageFile } from '@/builder/project-files';
 import {
   createSiteBlueprint,
   editSiteBlueprint,
+  patchSiteBlueprint,
   syncSiteBlueprint,
   type BlueprintResult,
+  type DraftKind,
 } from '@/generator/blueprint';
 import { generateProject } from '@/generator/code-generator';
 import type { UploadedImage } from '@/generator/site/types';
-import type { GeneratedFile } from '@/generator/types';
+import type { GeneratedFile, GenerationResult } from '@/generator/types';
 import { MAX_IMAGES, MAX_IMAGES_LENGTH } from '@/lib/image-limits';
 import { ProjectService } from '@/lib/services/project.service';
 import { getCurrentUser } from '@/lib/services/session.service';
-import { validateBlueprint } from '@/validators/blueprint.validator';
+import { validateBlueprint, type Blueprint } from '@/validators/blueprint.validator';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -23,14 +25,17 @@ interface GenerateRequest {
   idea?: unknown;
   blueprint?: unknown;
   modificationPrompt?: unknown;
+  /** A change the builder describes itself, which needs no model. */
+  patch?: unknown;
   projectId?: unknown;
   images?: unknown;
 }
 
+const HEARTBEAT_MS = 10_000;
 const IMAGE_PATH = /^public\/images\/upload-[a-z0-9]{6,24}\.(jpg|png|webp)$/;
 const IMAGE_DATA = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 
-export async function POST(request: NextRequest): Promise<NextResponse> {
+export async function POST(request: NextRequest): Promise<Response> {
   const requestId = `req_${crypto.randomUUID().slice(0, 12)}`;
   const startedAt = Date.now();
 
@@ -53,68 +58,64 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return errorResponse('Authentication required.', 401, requestId);
     }
 
-    const existing = typeof body.projectId === 'string' ? await ProjectService.loadWithDetails(body.projectId) : null;
+    const [existing, recentDirections] = await Promise.all([
+      typeof body.projectId === 'string' ? ProjectService.loadWithDetails(body.projectId) : null,
+      ProjectService.listRecentDirections(user.id),
+    ]);
     if (typeof body.projectId === 'string' && existing?.project.userId !== user.id) {
       return errorResponse('Project not found.', 404, requestId);
     }
 
-    const recentDirections = await ProjectService.listRecentDirections(user.id);
-    let result: BlueprintResult;
+    let run: (onDraft: (draft: Blueprint, kind: DraftKind) => void) => Promise<BlueprintResult>;
     if (body.blueprint === undefined) {
-      result = await createSiteBlueprint(body.idea, { uploads, recentDirections });
+      run = (onDraft) => createSiteBlueprint(body.idea, { uploads, recentDirections, onDraft });
     } else {
       const { blueprint, errors } = validateBlueprint(body.blueprint);
       if (!blueprint) {
         return errorResponse('Edited blueprint is invalid.', 400, requestId, errors);
       }
-      const request = typeof body.modificationPrompt === 'string' ? body.modificationPrompt : '';
-      result = request.trim()
-        ? await editSiteBlueprint(blueprint, request, uploads)
-        : await syncSiteBlueprint(blueprint, recentDirections);
+      const change = typeof body.modificationPrompt === 'string' ? body.modificationPrompt : '';
+      const patch = body.patch && typeof body.patch === 'object' ? (body.patch as Record<string, unknown>) : null;
+      run = () =>
+        patch
+          ? patchSiteBlueprint(blueprint, patch, uploads)
+          : change.trim()
+            ? editSiteBlueprint(blueprint, change, uploads)
+            : syncSiteBlueprint(blueprint, recentDirections);
     }
 
-    if (!result.success) {
-      return errorResponse(result.error, result.stage === 'input_validation' ? 400 : 502, requestId, result.details);
-    }
+    return streamEvents(async (send) => {
+      const result = await run((draft, kind) => send({ type: kind, blueprint: draft }));
+      if (!result.success) {
+        send({ type: 'error', requestId, error: result.error, details: result.details });
+        return;
+      }
 
-    const { blueprint, provider, summary } = result;
-    const previousImages = ((existing?.files ?? []) as GeneratedFile[]).filter(isImageFile);
-    const project = generateProject(blueprint, { uploads, previousImages, warnings: result.warnings, startedAt });
-
-    let projectId = existing?.project.id ?? null;
-    try {
-      projectId ??= (
-        await ProjectService.create({
-          userId: user.id,
-          userPrompt: typeof body.idea === 'string' ? body.idea : blueprint.description,
-          name: blueprint.projectName,
-          displayName: blueprint.site?.content.name ?? blueprint.projectName,
-          description: blueprint.description,
-        })
-      ).id;
-      await ProjectService.saveGeneration({ projectId, blueprint, generationResult: project, provider });
-    } catch (error) {
-      aiLogger.error('Failed to save project generation', undefined, undefined, {
-        error: error instanceof Error ? error.message : 'Unknown error',
+      const { blueprint, provider, summary } = result;
+      const previousImages = ((existing?.files ?? []) as GeneratedFile[]).filter(isImageFile);
+      const project = generateProject(blueprint, { uploads, previousImages, warnings: result.warnings, startedAt });
+      const projectId = await saveProject({
+        projectId: existing?.project.id ?? null,
+        userId: user.id,
+        userPrompt: typeof body.idea === 'string' ? body.idea : blueprint.description,
+        blueprint,
+        project,
+        provider,
       });
-      project.warnings.push('The project could not be saved to your library. Download it to keep a copy.');
-    }
 
-    return NextResponse.json({
-      success: true,
-      requestId,
-      projectId,
-      blueprint,
-      summary: summary ?? null,
-      project: {
-        // The browser already holds the attached images, so only their paths are sent back.
-        files: project.files.filter((file) => !isImageFile(file)).map(({ path, content, source }) => ({ path, content, source })),
+      send({
+        type: 'done',
+        requestId,
+        projectId,
+        blueprint,
+        summary: summary ?? null,
+        // The browser renders the files from the blueprint and already holds the attached images.
         images: project.files.filter(isImageFile).map((file) => file.path),
         stats: project.stats,
         warnings: [...project.warnings, ...project.errors],
-      },
-      metadata: { provider },
-    });
+        provider,
+      });
+    }, requestId);
   } catch (error) {
     aiLogger.error('Unhandled error in generate endpoint', undefined, undefined, {
       requestId,
@@ -122,6 +123,73 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     });
     return errorResponse('Internal server error. Please try again.', 500, requestId);
   }
+}
+
+/** Sends one JSON object per line, so the browser can show a first draft while the rest is written. */
+function streamEvents(work: (send: (event: object) => void) => Promise<void>, requestId: string) {
+  const encoder = new TextEncoder();
+  let isOpen = true;
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (event: object) => {
+        if (isOpen) {
+          controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+        }
+      };
+      const heartbeat = setInterval(() => send({ type: 'wait' }), HEARTBEAT_MS);
+      try {
+        await work(send);
+      } catch (error) {
+        aiLogger.error('Generation stream failed', undefined, undefined, {
+          requestId,
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
+        send({ type: 'error', requestId, error: 'Internal server error. Please try again.' });
+      } finally {
+        clearInterval(heartbeat);
+        if (isOpen) {
+          controller.close();
+        }
+      }
+    },
+    cancel() {
+      isOpen = false;
+    },
+  });
+  return new Response(stream, {
+    headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' },
+  });
+}
+
+/** A site that cannot be saved is still shown, with a warning. */
+async function saveProject(input: {
+  projectId: string | null;
+  userId: string;
+  userPrompt: string;
+  blueprint: Blueprint;
+  project: GenerationResult;
+  provider: string;
+}) {
+  const { blueprint, project, provider } = input;
+  let { projectId } = input;
+  try {
+    projectId ??= (
+      await ProjectService.create({
+        userId: input.userId,
+        userPrompt: input.userPrompt,
+        name: blueprint.projectName,
+        displayName: blueprint.site?.content.name ?? blueprint.projectName,
+        description: blueprint.description,
+      })
+    ).id;
+    await ProjectService.saveGeneration({ projectId, blueprint, generationResult: project, provider });
+  } catch (error) {
+    aiLogger.error('Failed to save project generation', undefined, undefined, {
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+    project.warnings.push('The project could not be saved to your library. Download it to keep a copy.');
+  }
+  return projectId;
 }
 
 export async function GET(): Promise<NextResponse> {

@@ -1,9 +1,10 @@
 'use client';
 
-import { startTransition, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { buildDisplayTree, buildFileSystemTree, prepareGeneratedFiles, TreeNode } from '@/builder/file-writer';
 import { downloadProject } from '@/builder/project-files';
 import type { ImageAttachment } from '@/lib/image-upload';
+import { renderSiteFiles } from '@/lib/site-files';
 import { Blueprint } from '@/validators/blueprint.validator';
 
 export type PipelineStage =
@@ -31,24 +32,23 @@ interface ProjectFile {
   source: string;
 }
 
-interface GenerateApiResponse {
-  success: boolean;
+interface GenerateDone {
+  type: 'done';
   projectId: string | null;
   blueprint: Blueprint;
   summary: string | null;
-  project: {
-    files: ProjectFile[];
-    /** Paths of the attached images the site uses. The browser already has their contents. */
-    images: string[];
-    stats: ProjectStats;
-    warnings: string[];
-  };
-  metadata: {
-    provider?: string;
-  };
-  error?: string;
-  details?: string[];
+  /** Paths of the attached images the site uses. The browser already has their contents. */
+  images: string[];
+  stats: ProjectStats;
+  warnings: string[];
+  provider: string;
 }
+
+type GenerateEvent =
+  | GenerateDone
+  | { type: 'sketch' | 'draft'; blueprint: Blueprint }
+  | { type: 'wait' }
+  | { type: 'error'; error: string; details?: string[] };
 
 export interface GeneratedProject {
   projectId: string | null;
@@ -59,6 +59,8 @@ export interface GeneratedProject {
   warnings: string[];
   /** What the latest follow-up request changed. */
   summary: string | null;
+  /** The site before the latest change. */
+  previous: Blueprint | null;
 }
 
 export interface PipelineState {
@@ -67,6 +69,10 @@ export interface PipelineState {
   message: string;
   error: string | null;
   project: GeneratedProject | null;
+  /** A change to the current site is running. The site stays on screen and usable meanwhile. */
+  isUpdating: boolean;
+  /** First version of a new site, shown while its text is still being written. */
+  draft: Blueprint | null;
   previewUrl: string | null;
   logs: string[];
 }
@@ -84,11 +90,12 @@ const STAGE_PROGRESS: Record<PipelineStage, number> = {
   error: 0,
 };
 
-const STAGE_MESSAGES: Record<PipelineStage, string> = {
+const STAGE_MESSAGES: Record<PipelineStage | 'sketch', string> = {
   idle: 'Describe your website to begin',
   validating: 'Validating your input...',
-  generating_blueprint: 'Planning, writing, and designing your site...',
-  generating_code: 'Generating the application files...',
+  generating_blueprint: 'Planning your pages, colours, and content...',
+  sketch: 'Here is a quick sketch. Your own design and text are on the way.',
+  generating_code: 'Writing the final text for every page. This first draft is already yours to look at.',
   building: 'Assembling the project...',
   preview_booting: 'Booting the preview sandbox...',
   preview_installing: 'Installing dependencies...',
@@ -100,7 +107,6 @@ const STAGE_MESSAGES: Record<PipelineStage, string> = {
 interface RunOptions {
   preserveExistingProject?: boolean;
   introLog: string;
-  startsWithBlueprint?: boolean;
 }
 
 interface RunPreviewOptions {
@@ -114,6 +120,8 @@ export function useProjectGenerator() {
     message: STAGE_MESSAGES.idle,
     error: null,
     project: null,
+    isUpdating: false,
+    draft: null,
     previewUrl: null,
     logs: [],
   });
@@ -152,21 +160,27 @@ export function useProjectGenerator() {
     abortRef.current?.abort();
     abortRef.current = new AbortController();
 
-    // An edit keeps the preview running, so its changes can be applied in place.
-    if (!preserveExistingProject && teardownRef.current) {
+    if (preserveExistingProject) {
+      setState((current) => ({ ...current, isUpdating: true, error: null, logs: [] }));
+      return;
+    }
+
+    if (teardownRef.current) {
       await teardownRef.current();
       teardownRef.current = null;
     }
 
-    setState((current) => ({
+    setState({
       stage: 'validating',
       progress: STAGE_PROGRESS.validating,
       message: STAGE_MESSAGES.validating,
       error: null,
-      project: preserveExistingProject ? current.project : null,
-      previewUrl: preserveExistingProject ? current.previewUrl : null,
+      project: null,
+      isUpdating: false,
+      draft: null,
+      previewUrl: null,
       logs: [],
-    }));
+    });
   }
 
   async function runGeneration(
@@ -180,12 +194,9 @@ export function useProjectGenerator() {
       ...images.map((image): ProjectFile => ({ path: image.path, content: image.dataUrl, source: 'template' })),
     ];
     await prepareRun(options.preserveExistingProject);
-    let hasNewProject = false;
 
     try {
-      if (options.startsWithBlueprint) {
-        setStage('validating', 'Validating your edited blueprint...');
-      } else {
+      if (!options.preserveExistingProject) {
         setStage('generating_blueprint');
       }
 
@@ -208,79 +219,47 @@ export function useProjectGenerator() {
         signal: controller.signal,
       });
 
-      const data = (await response.json().catch(() => null)) as GenerateApiResponse | null;
-      if (!response.ok || !data?.success) {
-        const errorSummary = data?.error || `Request failed with status ${response.status}`;
-        const detailLines = data?.details?.filter(Boolean) ?? [];
-        const message =
-          detailLines.length > 0
-            ? `${errorSummary}\n${detailLines.map((detail) => `- ${detail}`).join('\n')}`
-            : errorSummary;
-        throw new Error(message);
-      }
-
-      setStage('generating_code');
-      addLog(data.summary ?? `Design ready: ${data.blueprint.site?.content.name ?? data.blueprint.projectName}`);
-      if (data.metadata.provider) {
-        addLog(`Model: ${data.metadata.provider}`);
-      }
-      addLog(`Generated ${data.project.stats.totalFiles} files`);
-
-      setStage('building');
-      addLog('Preparing file tree and preview state...');
-
-      const preparedFiles = prepareGeneratedFiles(
-        [
-          ...data.project.files,
-          ...knownImages.filter((file) => data.project.images.includes(file.path)),
-        ].map((file) => ({
-          path: file.path,
-          content: file.content,
-          source: file.source as 'template' | 'ai' | 'hybrid',
-        })),
-        data.blueprint
-      );
-
-      const generatedFiles = preparedFiles.map((file) => ({
-        path: file.path,
-        content: file.content,
-        source: file.source,
-      }));
-
-      const displayTree = buildDisplayTree(preparedFiles, data.blueprint);
-
-      startTransition(() => {
+      const data = await readGeneration(response, (draft, kind) => {
+        if (kind === 'sketch') {
+          setState((current) => ({ ...current, draft, message: STAGE_MESSAGES.sketch }));
+          return;
+        }
+        addLog(`Design ready: ${draft.site?.content.name ?? draft.projectName}. Writing the pages...`);
         setState((current) => ({
           ...current,
-          project: {
-            projectId: data.projectId ?? current.project?.projectId ?? null,
-            blueprint: data.blueprint,
-            files: generatedFiles,
-            displayTree,
-            stats: data.project.stats,
-            warnings: data.project.warnings ?? [],
-            summary: data.summary,
-          },
+          draft,
+          stage: 'generating_code',
+          progress: STAGE_PROGRESS.generating_code,
+          message: STAGE_MESSAGES.generating_code,
         }));
       });
 
-      hasNewProject = true;
+      addLog(data.summary ?? `Site ready: ${data.blueprint.site?.content.name ?? data.blueprint.projectName}`);
+      addLog(`Model: ${data.provider}`);
 
-      addLog('Launching live preview...');
-
-      const result = await runPreview(
-        preparedFiles,
+      const files = await renderSiteFiles(
         data.blueprint,
-        setStage,
-        addLog,
-        setState,
-        controller.signal,
-        { maxRepairAttempts: 2 }
+        knownImages.filter((file) => data.images.includes(file.path))
       );
-      teardownRef.current = result.teardown;
-
+      if (controller.signal.aborted) {
+        throw createAbortError();
+      }
+      addLog(`Generated ${files.length} files`);
       setState((current) => ({
         ...current,
+        draft: null,
+        project: {
+          projectId: data.projectId ?? current.project?.projectId ?? null,
+          blueprint: data.blueprint,
+          files,
+          displayTree: buildDisplayTree(files, data.blueprint),
+          stats: data.stats,
+          warnings: data.warnings,
+          summary: data.summary,
+          previous: options.preserveExistingProject ? (current.project?.blueprint ?? null) : null,
+        },
+        isUpdating: false,
+        previewUrl: null,
         stage: 'ready',
         progress: 100,
         message: STAGE_MESSAGES.ready,
@@ -292,15 +271,9 @@ export function useProjectGenerator() {
 
       const message = error instanceof Error ? error.message : 'Unexpected error';
       addLog(`Error: ${message}`);
-      if (hasNewProject || options.preserveExistingProject) {
-        // A failed edit or preview must never take away the site the user already has.
-        setState((current) => ({
-          ...current,
-          stage: 'ready',
-          progress: 100,
-          message: hasNewProject ? 'Project generated (preview unavailable)' : 'Your site is unchanged',
-          error: hasNewProject ? `The live preview could not start: ${message}` : message,
-        }));
+      if (options.preserveExistingProject) {
+        // A failed edit must never take away the site the user already has.
+        setState((current) => ({ ...current, isUpdating: false, error: message }));
         return;
       }
       setError(message);
@@ -330,6 +303,19 @@ export function useProjectGenerator() {
     );
   }
 
+  /** Applies a change that needs no model, such as a colour or a phone number. */
+  async function applyPatch(patch: Record<string, unknown>, images: ImageAttachment[] = []) {
+    if (!state.project) {
+      return;
+    }
+
+    return runGeneration(
+      { blueprint: state.project.blueprint, patch, projectId: state.project.projectId },
+      { introLog: 'Updating the site...', preserveExistingProject: true },
+      images
+    );
+  }
+
   async function regenerateFromBlueprint(blueprint: Blueprint) {
     if (!state.project) {
       return;
@@ -341,11 +327,17 @@ export function useProjectGenerator() {
         projectId: state.project.projectId,
       },
       {
-        introLog: 'Validating your edited blueprint and regenerating the project...',
+        introLog: 'Rebuilding the site from its blueprint...',
         preserveExistingProject: true,
-        startsWithBlueprint: true,
       }
     );
+  }
+
+  /** Brings back the site as it was before the latest change. */
+  async function undo() {
+    if (state.project?.previous) {
+      await regenerateFromBlueprint(state.project.previous);
+    }
   }
 
   async function download() {
@@ -381,15 +373,18 @@ export function useProjectGenerator() {
         blueprint?: Blueprint | null;
         files?: ProjectFile[] | null;
       } | null;
-      if (!data?.success || !data.blueprint || !data.files?.length) {
+      if (!data?.success || !data.blueprint || (!data.blueprint.site && !data.files?.length)) {
         throw new Error(data?.error ?? 'This project has no saved design to continue from.');
       }
 
       const { blueprint } = data;
-      const files = prepareGeneratedFiles(
-        data.files.map((file) => ({ ...file, source: file.source as 'template' | 'ai' | 'hybrid' })),
-        blueprint
-      );
+      const stored = data.files ?? [];
+      const files = blueprint.site
+        ? await renderSiteFiles(blueprint, stored)
+        : prepareGeneratedFiles(
+            stored.map((file) => ({ ...file, source: file.source as 'template' | 'ai' | 'hybrid' })),
+            blueprint
+          );
       setState((current) => ({
         ...current,
         project: {
@@ -403,8 +398,13 @@ export function useProjectGenerator() {
           },
           warnings: [],
           summary: null,
+          previous: null,
         },
       }));
+      if (blueprint.site) {
+        setStage('ready');
+        return;
+      }
       const result = await runPreview(files, blueprint, setStage, addLog, setState, controller.signal);
       teardownRef.current = result.teardown;
     } catch (error) {
@@ -427,6 +427,8 @@ export function useProjectGenerator() {
       message: STAGE_MESSAGES.idle,
       error: null,
       project: null,
+      isUpdating: false,
+      draft: null,
       previewUrl: null,
       logs: [],
     });
@@ -456,6 +458,8 @@ export function useProjectGenerator() {
           ? 'Generation canceled. Latest output remains available.'
           : STAGE_MESSAGES.idle,
         error: null,
+        isUpdating: false,
+        draft: null,
         previewUrl: null,
         logs: hasProject
           ? [
@@ -593,12 +597,51 @@ export function useProjectGenerator() {
     generate,
     openProject,
     refineWithPrompt,
+    applyPatch,
+    undo,
     regenerateFromBlueprint,
     cancelGeneration,
     fixPreview,
     download,
     reset,
   };
+}
+
+/** Reads the answer line by line, so the first draft can be shown before the site is finished. */
+async function readGeneration(
+  response: Response,
+  onDraft: (draft: Blueprint, kind: 'sketch' | 'draft') => void
+): Promise<GenerateDone> {
+  if (!response.ok || !response.body || !response.headers.get('content-type')?.includes('ndjson')) {
+    const data = (await response.json().catch(() => null)) as { error?: string; details?: string[] } | null;
+    throw new Error(formatFailure(data?.error || `Request failed with status ${response.status}`, data?.details));
+  }
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    buffer += value ?? '';
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines.filter(Boolean)) {
+      const event = JSON.parse(line) as GenerateEvent;
+      if (event.type === 'sketch' || event.type === 'draft') {
+        onDraft(event.blueprint, event.type);
+      } else if (event.type === 'error') {
+        throw new Error(formatFailure(event.error, event.details));
+      } else if (event.type === 'done') {
+        return event;
+      }
+    }
+    if (done) {
+      throw new Error('The connection closed before the site was finished. Please try again.');
+    }
+  }
+}
+
+function formatFailure(error: string, details: string[] = []) {
+  return [error, ...details.filter(Boolean).map((detail) => `- ${detail}`)].join('\n');
 }
 
 async function runPreview(

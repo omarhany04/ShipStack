@@ -8,6 +8,8 @@ interface ProgressIndicatorProps {
   message: string;
   error: string | null;
   onCancel?: () => void | Promise<void>;
+  /** One slim row, for when a first version of the site is already on screen. */
+  isCompact?: boolean;
 }
 
 const PIPELINE_STEPS: Array<{
@@ -17,28 +19,18 @@ const PIPELINE_STEPS: Array<{
 }> = [
   {
     stages: ['validating', 'generating_blueprint'],
-    label: 'Blueprint',
-    caption: 'Understanding the product and shaping the architecture',
+    label: 'Plan',
+    caption: 'Reading your idea and planning the pages, colours, and data',
   },
   {
     stages: ['generating_code'],
-    label: 'Code',
-    caption: 'Generating screens, APIs, database files, and flows',
+    label: 'Write',
+    caption: 'Writing the text of every page and the sample records',
   },
   {
-    stages: ['building'],
-    label: 'Assembly',
-    caption: 'Composing the project and validating output quality',
-  },
-  {
-    stages: ['preview_booting', 'preview_installing', 'preview_starting'],
-    label: 'Preview',
-    caption: 'Preparing the sandboxed app preview and runtime',
-  },
-  {
-    stages: ['ready'],
-    label: 'Ready',
-    caption: 'Your generated workspace is live and ready to inspect',
+    stages: ['building', 'preview_booting', 'preview_installing', 'preview_starting', 'ready'],
+    label: 'Finish',
+    caption: 'Checking everything and putting the project together',
   },
 ] as const;
 
@@ -48,6 +40,7 @@ export default function ProgressIndicator({
   message,
   error,
   onCancel,
+  isCompact = false,
 }: ProgressIndicatorProps) {
   if (stage === 'idle') {
     return null;
@@ -56,6 +49,25 @@ export default function ProgressIndicator({
   const currentStepIndex = PIPELINE_STEPS.findIndex((step) => step.stages.includes(stage));
   const currentStep = PIPELINE_STEPS[currentStepIndex] ?? PIPELINE_STEPS[0];
   const showCancelButton = !error && stage !== 'ready' && Boolean(onCancel);
+
+  if (isCompact) {
+    return (
+      <div role="status" className="glass-panel-strong flex animate-fade-up items-center gap-4 rounded-[24px] px-5 py-4">
+        <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-[color:var(--brand-accent)] border-r-transparent" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-slate-950 sm:text-base dark:text-slate-50">{message}</p>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+            <div className="h-full rounded-full bg-[color:var(--brand-accent)] transition-all duration-700" style={{ width: `${progress}%` }} />
+          </div>
+        </div>
+        {showCancelButton ? (
+          <button type="button" onClick={() => void onCancel?.()} className="theme-button-secondary shrink-0 rounded-full px-4 py-2 text-sm font-semibold">
+            Cancel
+          </button>
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <div className="glass-panel-strong mx-auto w-full max-w-5xl animate-fade-up overflow-hidden rounded-[32px] p-5 shadow-[0_28px_100px_rgba(15,23,42,0.12)] sm:p-6">
@@ -108,7 +120,7 @@ export default function ProgressIndicator({
           />
         </div>
 
-        <div className="mt-5 grid gap-3 md:grid-cols-5">
+        <div className="mt-5 grid gap-3 md:grid-cols-3">
           {PIPELINE_STEPS.map((step, index) => {
             const isActive = step.stages.includes(stage);
             const isDone = currentStepIndex > index || stage === 'ready';

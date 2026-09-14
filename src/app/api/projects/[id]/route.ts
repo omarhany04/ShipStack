@@ -47,9 +47,7 @@ export async function DELETE(
 ): Promise<NextResponse> {
   try {
     const user = await getCurrentSessionUser();
-    const result = await ProjectService.loadWithDetails(params.id);
-
-    if (!result || result.project.userId !== user.id) {
+    if (!(await ProjectService.isOwner(params.id, user.id))) {
       return NextResponse.json({ success: false, error: 'Project not found.' }, { status: 404 });
     }
 

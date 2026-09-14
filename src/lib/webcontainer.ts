@@ -95,7 +95,7 @@ function createWebContainerPackageJson(files: FileSystemTree) {
 
   try {
     const pkg = JSON.parse(packageNode.file.contents);
-    for (const dep of ['@prisma/client', 'prisma', 'next-auth', 'bcrypt', 'bcryptjs']) {
+    for (const dep of ['@prisma/client', 'prisma', 'next-auth', 'bcrypt', 'bcryptjs', 'eslint', 'eslint-config-next', 'tsx']) {
       delete pkg.dependencies?.[dep];
       delete pkg.devDependencies?.[dep];
     }

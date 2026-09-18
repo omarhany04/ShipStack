@@ -1,3 +1,4 @@
+import SiteStandalonePreview from '@/app/components/SiteStandalonePreview';
 import StandalonePreview from '@/app/components/StandalonePreview';
 
 export const metadata = {
@@ -8,11 +9,14 @@ export const metadata = {
 interface PreviewPageProps {
   searchParams?: {
     src?: string;
+    project?: string;
   };
 }
 
 export default function PreviewPage({ searchParams }: PreviewPageProps) {
   const src = typeof searchParams?.src === 'string' ? searchParams.src : null;
 
-  return <StandalonePreview url={src} />;
+  const projectId = typeof searchParams?.project === 'string' ? searchParams.project : null;
+
+  return projectId ? <SiteStandalonePreview projectId={projectId} /> : <StandalonePreview url={src} />;
 }

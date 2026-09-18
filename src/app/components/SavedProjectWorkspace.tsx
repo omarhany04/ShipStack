@@ -6,21 +6,14 @@ import PreviewPanel from './PreviewPanel';
 import ProjectDatabasePanel from './ProjectDatabasePanel';
 import { prepareGeneratedFiles } from '@/builder/file-writer';
 import { downloadProject } from '@/builder/project-files';
+import type { GeneratedFile } from '@/generator/types';
+import { renderSiteFiles } from '@/lib/site-files';
+import type { Blueprint } from '@/validators/blueprint.validator';
 
 export interface SavedProjectFile {
   path: string;
   content: string;
   source: string;
-}
-
-export interface SavedProjectBlueprint {
-  projectName: string;
-  description: string;
-  features: Array<{ name: string; description: string; priority: string }>;
-  dataModels: Array<{ name: string; fields: Array<{ name: string; type: string; required: boolean; relation?: string }> }>;
-  apiEndpoints: Array<{ method: string; path: string; description: string; relatedModel: string }>;
-  pages: Array<{ name: string; route: string; description: string; components: string[] }>;
-  techStack: { frontend: string; backend: string; database: string; auth: string };
 }
 
 interface SavedProjectWorkspaceProps {
@@ -29,7 +22,7 @@ interface SavedProjectWorkspaceProps {
   displayName: string;
   description: string;
   files: SavedProjectFile[];
-  blueprint: SavedProjectBlueprint | null;
+  blueprint: Blueprint | null;
   stats: {
     totalFiles: number;
     totalSizeBytes: number;
@@ -62,26 +55,40 @@ export default function SavedProjectWorkspace({
     () => blueprint ?? { projectName, description },
     [blueprint, description, projectName]
   );
-  const normalizedFiles = useMemo(() => {
-    if (files.length === 0) {
-      return [];
-    }
+  const isSite = Boolean(blueprint?.site);
+  const storedFiles = useMemo(
+    () =>
+      isSite || files.length === 0
+        ? []
+        : prepareGeneratedFiles(
+            files.map((file) => ({ path: file.path, content: file.content, source: normalizeSource(file.source) })),
+            previewContext
+          ),
+    [files, isSite, previewContext]
+  );
+  const [siteFiles, setSiteFiles] = useState<GeneratedFile[]>([]);
+  const normalizedFiles = isSite ? siteFiles : storedFiles;
 
-    return prepareGeneratedFiles(
-      files.map((file) => ({
-        path: file.path,
-        content: file.content,
-        source: normalizeSource(file.source),
-      })),
-      previewContext
-    );
-  }, [files, previewContext]);
+  useEffect(() => {
+    let active = true;
+    if (blueprint?.site) {
+      void renderSiteFiles(blueprint, files).then((rendered) => active && setSiteFiles(rendered));
+    }
+    return () => {
+      active = false;
+    };
+  }, [blueprint, files]);
 
   useEffect(() => {
     let active = true;
 
+    if (isSite) {
+      setPreviewStatus('ready');
+      return;
+    }
+
     async function bootPreview() {
-      if (normalizedFiles.length === 0) {
+      if (storedFiles.length === 0) {
         setPreviewStatus('unavailable');
         setLogs((current) => [...current, 'No files were stored for this project.']);
         return;
@@ -98,7 +105,7 @@ export default function SavedProjectWorkspace({
         const { runInWebContainer } = await import('@/lib/webcontainer');
 
         const result = await runInWebContainer(
-          buildFileSystemTree(normalizedFiles, previewContext),
+          buildFileSystemTree(storedFiles, previewContext),
           {
             onStatus(nextStatus) {
               if (!active) {
@@ -163,7 +170,7 @@ export default function SavedProjectWorkspace({
         teardownRef.current = null;
       }
     };
-  }, [normalizedFiles, previewContext]);
+  }, [isSite, previewContext, storedFiles]);
 
   function handleDownload() {
     return downloadProject(normalizedFiles, projectName);
@@ -184,7 +191,7 @@ export default function SavedProjectWorkspace({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {blueprint && files.length > 0 ? (
+            {blueprint && (isSite || files.length > 0) ? (
               // A full page load, because the builder needs its own preview sandbox.
               // eslint-disable-next-line @next/next/no-html-link-for-pages
               <a
@@ -198,6 +205,7 @@ export default function SavedProjectWorkspace({
               projectName={projectName}
               blueprint={blueprint}
               files={normalizedFiles}
+              editHref={`/?project=${encodeURIComponent(projectId)}`}
             />
             <DownloadButton
               onDownload={handleDownload}
@@ -222,6 +230,8 @@ export default function SavedProjectWorkspace({
           logs={logs}
           isReady={previewStatus === 'ready' || previewStatus === 'unavailable'}
           files={normalizedFiles}
+          blueprint={blueprint}
+          projectId={projectId}
         />
       </div>
 

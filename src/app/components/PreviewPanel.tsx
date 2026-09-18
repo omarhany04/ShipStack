@@ -1,14 +1,22 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { buildSitePreview } from '@/generator/site/preview';
+import type { Blueprint } from '@/validators/blueprint.validator';
 import FileExplorer, { type FileItem } from './FileExplorer';
 import PhonePreviewFrame from './PhonePreviewFrame';
+import SitePreviewFrame from './SitePreviewFrame';
 
 interface PreviewPanelProps {
   url: string | null;
   logs: string[];
   isReady: boolean;
   files?: FileItem[];
+  /** A designed site is shown directly from its blueprint, without a sandbox. */
+  blueprint?: Blueprint | null;
+  projectId?: string | null;
+  /** The text is still being written, so only the preview is useful. */
+  isDraft?: boolean;
   onFix?: () => void | Promise<void>;
 }
 
@@ -20,14 +28,32 @@ export default function PreviewPanel({
   logs,
   isReady,
   files = [],
+  blueprint,
+  projectId,
+  isDraft = false,
   onFix,
 }: PreviewPanelProps) {
   const [activeTab, setActiveTab] = useState<Tab>('preview');
   const [viewMode, setViewMode] = useState<ViewMode>('desktop');
   const [iframeKey, setIframeKey] = useState(0);
+  const [route, setRoute] = useState('/');
+  const [siteError, setSiteError] = useState<string | null>(null);
+  const preview = useMemo(
+    () => (blueprint?.site ? buildSitePreview(blueprint, files.filter((file) => file.path.startsWith('public/images/'))) : null),
+    [blueprint, files]
+  );
+  const openHref = preview
+    ? projectId && !isDraft
+      ? `/preview?project=${encodeURIComponent(projectId)}`
+      : null
+    : url && `/preview?src=${encodeURIComponent(url)}`;
 
   const status = useMemo(() => {
-    if (url) {
+    if (isDraft) {
+      return { label: 'First draft', tone: 'warning' as const };
+    }
+
+    if (url || preview) {
       return { label: 'Live preview', tone: 'success' as const };
     }
 
@@ -35,27 +61,31 @@ export default function PreviewPanel({
       return { label: 'Preview unavailable', tone: 'warning' as const };
     }
 
-      return { label: 'Preparing sandbox', tone: 'default' as const };
-  }, [isReady, url]);
+    return { label: 'Preparing sandbox', tone: 'default' as const };
+  }, [isDraft, isReady, preview, url]);
 
   const showFixButton = useMemo(
-    () => Boolean(onFix) && files.length > 0 && hasRepairableIssue(logs, url, isReady),
-    [files.length, isReady, logs, onFix, url]
+    () => !preview && Boolean(onFix) && files.length > 0 && hasRepairableIssue(logs, url, isReady),
+    [files.length, isReady, logs, onFix, preview, url]
   );
+
+  const siteFrame = preview ? (
+    <SitePreviewFrame
+      key={`${iframeKey}-${viewMode}`}
+      preview={preview}
+      title="Generated site preview"
+      route={route}
+      onRouteChange={setRoute}
+      onError={setSiteError}
+    />
+  ) : null;
 
   return (
     <div className="glass-panel flex h-full flex-col overflow-hidden rounded-[30px] shadow-[0_24px_80px_rgba(15,23,42,0.08)]">
-      <div className="border-b border-slate-200 bg-[rgba(255,255,255,0.78)] px-4 py-4 dark:border-[rgba(148,163,184,0.1)] dark:bg-[rgba(10,14,26,0.6)]">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-50">Project Workspace</h3>
-              <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-                Switch between live preview, source code, and runtime logs in one shared workspace.
-              </p>
-            </div>
-            <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-          </div>
+      <div className="border-b border-slate-200 bg-[rgba(255,255,255,0.78)] px-4 py-3 dark:border-[rgba(148,163,184,0.1)] dark:bg-[rgba(10,14,26,0.6)]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="sr-only">Project workspace</h3>
+          <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="theme-card inline-flex rounded-full p-1">
@@ -69,6 +99,28 @@ export default function PreviewPanel({
                 Logs
               </TabButton>
             </div>
+
+            {activeTab === 'preview' && preview ? (
+              <label>
+                <span className="sr-only">Page</span>
+                <select
+                  value={route}
+                  onChange={(event) => setRoute(event.target.value)}
+                  className="theme-card h-10 max-w-[11rem] rounded-full px-4 text-xs font-semibold"
+                >
+                  {preview.content.pages.map((page) => (
+                    <option key={page.route} value={page.route}>
+                      {page.name}
+                    </option>
+                  ))}
+                  {preview.navigation.map((link) => (
+                    <option key={link.href} value={link.href}>
+                      {link.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
 
             {activeTab === 'preview' ? (
               <div className="theme-card inline-flex rounded-full p-1">
@@ -87,7 +139,7 @@ export default function PreviewPanel({
               </div>
             ) : null}
 
-            {url ? (
+            {url || preview ? (
               <>
                 {showFixButton ? (
                   <button
@@ -105,14 +157,16 @@ export default function PreviewPanel({
                   onClick={() => setIframeKey((value) => value + 1)}
                   icon={<RefreshIcon />}
                 />
-                <a
-                  href={`/preview?src=${encodeURIComponent(url)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="theme-button-secondary inline-flex h-10 items-center justify-center rounded-full px-4 text-sm font-medium"
-                >
-                  Open
-                </a>
+                {openHref ? (
+                  <a
+                    href={openHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="theme-button-secondary inline-flex h-10 items-center justify-center rounded-full px-4 text-sm font-medium"
+                  >
+                    Open
+                  </a>
+                ) : null}
               </>
             ) : null}
           </div>
@@ -121,7 +175,7 @@ export default function PreviewPanel({
 
       <div className="flex-1 overflow-hidden">
         {activeTab === 'preview' ? (
-          url ? (
+          url || preview ? (
             <div
               className={`flex h-full w-full overflow-auto bg-[radial-gradient(circle_at_top,_rgba(185,130,77,0.1),_transparent_34%),radial-gradient(circle_at_right,_rgba(83,119,153,0.1),_transparent_30%),linear-gradient(180deg,_rgba(255,255,255,0.92),_rgba(241,245,249,0.82))] p-4 dark:bg-[radial-gradient(circle_at_top,_rgba(251,146,60,0.08),_transparent_34%),radial-gradient(circle_at_right,_rgba(90,165,255,0.08),_transparent_30%),linear-gradient(180deg,_rgba(10,14,26,0.8),_rgba(9,13,23,0.9))] ${
                 viewMode === 'mobile' ? 'items-center justify-center' : ''
@@ -130,18 +184,22 @@ export default function PreviewPanel({
               {viewMode === 'mobile' ? (
                 <PhonePreviewFrame
                   iframeKey={`${iframeKey}-${viewMode}`}
-                  src={url}
+                  src={url ?? undefined}
                   title="Generated app preview"
-                />
+                >
+                  {siteFrame}
+                </PhonePreviewFrame>
               ) : (
                 <div className="theme-card h-full w-full overflow-hidden rounded-[26px]">
-                  <iframe
-                    key={`${iframeKey}-${viewMode}`}
-                    src={url}
-                    title="Generated app preview"
-                    className="h-full w-full border-0"
-                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
-                  />
+                  {siteFrame ?? (
+                    <iframe
+                      key={`${iframeKey}-${viewMode}`}
+                      src={url ?? undefined}
+                      title="Generated app preview"
+                      className="h-full w-full border-0"
+                      sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
+                    />
+                  )}
                 </div>
               )}
             </div>
@@ -205,6 +263,7 @@ export default function PreviewPanel({
           )
         ) : (
           <div className="h-full overflow-y-auto bg-slate-950 p-4 font-mono text-xs text-slate-300">
+            {siteError ? <p className="py-1 leading-6 text-rose-300">Preview: {siteError}</p> : null}
             {logs.length === 0 ? (
               <p>No logs yet.</p>
             ) : (

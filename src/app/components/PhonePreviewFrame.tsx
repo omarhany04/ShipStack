@@ -1,13 +1,18 @@
+import type { ReactNode } from 'react';
+
 interface PhonePreviewFrameProps {
-  src: string;
+  src?: string;
   title: string;
   iframeKey: string;
+  /** Shown in place of an address. */
+  children?: ReactNode;
 }
 
 export default function PhonePreviewFrame({
   src,
   title,
   iframeKey,
+  children,
 }: PhonePreviewFrameProps) {
   return (
     <div
@@ -29,13 +34,15 @@ export default function PhonePreviewFrame({
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center pb-2.5">
               <div className="h-1 w-20 rounded-full bg-black/16 shadow-[0_1px_8px_rgba(15,23,42,0.12)]" />
             </div>
-            <iframe
-              key={iframeKey}
-              src={src}
-              title={title}
-              className="h-full w-full border-0 bg-white"
-              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
-            />
+            {children ?? (
+              <iframe
+                key={iframeKey}
+                src={src}
+                title={title}
+                className="h-full w-full border-0 bg-white"
+                sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
+              />
+            )}
           </div>
         </div>
       </div>

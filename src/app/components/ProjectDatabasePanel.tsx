@@ -2,6 +2,8 @@
 
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import type { Blueprint } from '@/validators/blueprint.validator';
+import SiteDatabase from './site-editor/SiteDatabase';
 
 interface ProjectFileLike {
   path: string;
@@ -38,6 +40,11 @@ interface ProjectDatabasePanelProps {
   projectName: string;
   blueprint: BlueprintLike | null;
   files: ProjectFileLike[];
+  /** Saves edited records and tables of a designed site. Without it they can only be read. */
+  onPatch?: (patch: Record<string, unknown>) => Promise<void>;
+  isUpdating?: boolean;
+  /** Where the records can be edited, when that is not here. */
+  editHref?: string;
 }
 
 interface DatabaseTable {
@@ -79,11 +86,17 @@ const SCALAR_TYPES = new Set([
   'Unsupported',
 ]);
 
-export default function ProjectDatabasePanel({
-  projectName,
-  blueprint,
-  files,
-}: ProjectDatabasePanelProps) {
+export default function ProjectDatabasePanel(props: ProjectDatabasePanelProps) {
+  const blueprint = props.blueprint as Blueprint | null;
+  return blueprint?.site ? (
+    <SiteDatabase blueprint={blueprint} onPatch={props.onPatch} isUpdating={props.isUpdating} editHref={props.editHref} />
+  ) : (
+    <SchemaPanel {...props} />
+  );
+}
+
+/** Read-only view of projects from before sites had their own design. */
+function SchemaPanel({ projectName, blueprint, files }: ProjectDatabasePanelProps) {
   const [isMounted, setIsMounted] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<PanelTab>('overview');

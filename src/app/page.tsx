@@ -13,9 +13,9 @@ import UserMenu from './components/UserMenu';
 
 const BlueprintEditor = dynamic(() => import('./components/BlueprintEditor'));
 const DownloadButton = dynamic(() => import('./components/DownloadButton'));
-const FollowUpPrompt = dynamic(() => import('./components/FollowUpPrompt'));
 const PreviewPanel = dynamic(() => import('./components/PreviewPanel'));
 const ProgressIndicator = dynamic(() => import('./components/ProgressIndicator'));
+const SiteEditor = dynamic(() => import('./components/site-editor/SiteEditor'));
 const ProjectDatabasePanel = dynamic(() => import('./components/ProjectDatabasePanel'));
 
 const APP_TITLE = 'ShipStack — Build Apps with AI';
@@ -28,6 +28,8 @@ export default function HomePage() {
     generate,
     openProject,
     refineWithPrompt,
+    applyPatch,
+    undo,
     regenerateFromBlueprint,
     cancelGeneration,
     fixPreview,
@@ -400,7 +402,20 @@ export default function HomePage() {
               message={state.message}
               error={state.error}
               onCancel={isLoading ? cancelGeneration : undefined}
+              isCompact={isLoading && Boolean(state.draft?.site)}
             />
+
+            {isLoading && state.draft?.site ? (
+              <div className="h-[min(820px,80dvh)]">
+                <PreviewPanel
+                  url={null}
+                  logs={state.logs}
+                  isReady={false}
+                  blueprint={state.draft}
+                  isDraft
+                />
+              </div>
+            ) : null}
 
             {state.logs.length > 0 ? (
               <div className="glass-panel mx-auto max-w-5xl overflow-hidden rounded-[28px] shadow-[0_22px_70px_rgba(15,23,42,0.08)] dark:shadow-[0_22px_70px_rgba(0,0,0,0.4)]">
@@ -425,62 +440,35 @@ export default function HomePage() {
 
         {showResults && state.project ? (
           <section className="animate-fade-up space-y-6">
-            <div className="glass-panel-strong overflow-hidden rounded-[34px] shadow-[0_28px_90px_rgba(15,23,42,0.1)] dark:shadow-[0_28px_90px_rgba(0,0,0,0.5)]">
-              <div className="border-b border-slate-200 bg-[radial-gradient(circle_at_top_left,_rgba(185,130,77,0.15),_transparent_34%),radial-gradient(circle_at_right,_rgba(83,119,153,0.12),_transparent_30%),linear-gradient(180deg,_rgba(255,255,255,0.94),_rgba(243,246,250,0.98))] px-5 py-6 sm:px-6 dark:border-[rgba(148,163,184,0.14)] dark:bg-[radial-gradient(circle_at_top_left,_rgba(251,146,60,0.1),_transparent_34%),radial-gradient(circle_at_right,_rgba(90,165,255,0.1),_transparent_30%),linear-gradient(180deg,_rgba(30,41,59,0.6),_rgba(15,23,42,0.6))]">
-                <div className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
-                  <div className="max-w-3xl">
-                    <div className="theme-chip-success inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.2em]">
-                      Generated workspace ready
-                    </div>
-                    <h3 className="mt-4 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl dark:text-slate-50">
-                      {state.project.blueprint.site?.content.name ?? state.project.blueprint.projectName}
-                    </h3>
-                    <p className="mt-4 text-sm leading-7 text-slate-600 dark:text-slate-300">
-                      Review the live preview, explore files, inspect the generated schema, and keep refining from here.
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3">
-                    <ProjectDatabasePanel
-                      projectName={state.project.blueprint.projectName}
-                      blueprint={state.project.blueprint}
-                      files={state.project.files}
-                    />
-                    <DownloadButton
-                      onDownload={download}
-                      projectName={state.project.blueprint.projectName}
-                      fileCount={state.project.files.length}
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                  <StatCard label="Files" value={String(state.project.stats?.totalFiles ?? 0)} helper="In the current version" />
-                  <StatCard
-                    label="Bundle size"
-                    value={
-                      state.project.stats?.totalSizeBytes
-                        ? `${(state.project.stats.totalSizeBytes / 1024).toFixed(1)} KB`
-                        : '0 KB'
-                    }
-                    helper="Approximate project output size"
-                  />
-                  <StatCard
-                    label="Latency"
-                    value={
-                      state.project.stats?.totalLatencyMs
-                        ? `${(state.project.stats.totalLatencyMs / 1000).toFixed(1)} s`
-                        : 'Saved'
-                    }
-                    helper="Time spent generating this version"
-                  />
-                  <StatCard
-                    label="Models"
-                    value={String(state.project.blueprint.dataModels.length)}
-                    helper="Database entities in the blueprint"
-                    highlight
-                  />
-                </div>
+            <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+              <div className="min-w-0">
+                <h2 className="text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl dark:text-slate-50">
+                  {state.project.blueprint.site?.content.name ?? state.project.blueprint.projectName}
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                  {[
+                    `${state.project.blueprint.site?.content.pages.length ?? state.project.blueprint.pages.length} pages`,
+                    `${state.project.blueprint.dataModels.length} database tables`,
+                    `${state.project.files.length} files`,
+                    (state.project.stats?.totalLatencyMs ?? 0) >= 1000
+                      ? `ready in ${((state.project.stats?.totalLatencyMs ?? 0) / 1000).toFixed(0)} seconds`
+                      : 'saved in My Projects',
+                  ].join(', ')}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <ProjectDatabasePanel
+                  projectName={state.project.blueprint.projectName}
+                  blueprint={state.project.blueprint}
+                  files={state.project.files}
+                  onPatch={applyPatch}
+                  isUpdating={state.isUpdating}
+                />
+                <DownloadButton
+                  onDownload={download}
+                  projectName={state.project.blueprint.projectName}
+                  fileCount={state.project.files.length}
+                />
               </div>
             </div>
 
@@ -497,30 +485,45 @@ export default function HomePage() {
               </details>
             ) : null}
 
-            <div className="grid gap-6 xl:grid-cols-[0.88fr_1.12fr]">
-              <FollowUpPrompt
-                blueprint={state.project.blueprint}
-                onSubmit={refineWithPrompt}
-                isLoading={isLoading}
-                summary={state.project.summary}
-                error={state.error}
-              />
-              <BlueprintEditor
-                blueprint={state.project.blueprint}
-                onRegenerate={regenerateFromBlueprint}
-                isLoading={isLoading}
-              />
+            <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_25rem]">
+              <div className="h-[min(820px,85dvh)] min-w-0">
+                <PreviewPanel
+                  url={state.previewUrl}
+                  logs={state.logs}
+                  isReady={state.stage === 'ready'}
+                  files={state.project.files}
+                  blueprint={state.project.blueprint}
+                  projectId={state.project.projectId}
+                  onFix={fixPreview}
+                />
+              </div>
+              <div className="min-w-0 xl:h-[min(820px,85dvh)]">
+                <SiteEditor
+                  blueprint={state.project.blueprint}
+                  isUpdating={state.isUpdating}
+                  summary={state.project.summary}
+                  error={state.error}
+                  canUndo={state.project.previous !== null}
+                  onAsk={refineWithPrompt}
+                  onPatch={applyPatch}
+                  onUndo={undo}
+                  onCancel={cancelGeneration}
+                />
+              </div>
             </div>
 
-            <div className="h-[760px]">
-              <PreviewPanel
-                url={state.previewUrl}
-                logs={state.logs}
-                isReady={state.stage === 'ready'}
-                files={state.project.files}
-                onFix={fixPreview}
-              />
-            </div>
+            <details className="group">
+              <summary className="theme-card cursor-pointer rounded-[24px] px-5 py-4 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Edit the blueprint by hand
+              </summary>
+              <div className="mt-4">
+                <BlueprintEditor
+                  blueprint={state.project.blueprint}
+                  onRegenerate={regenerateFromBlueprint}
+                  isLoading={state.isUpdating}
+                />
+              </div>
+            </details>
 
             <BlueprintSummary blueprint={state.project.blueprint} />
           </section>
@@ -555,26 +558,6 @@ function WorkflowStep({
         <p className="text-base font-semibold text-slate-950 dark:text-slate-50">{title}</p>
         <p className="mt-2 text-sm leading-7 text-slate-500 dark:text-slate-400">{copy}</p>
       </div>
-    </div>
-  );
-}
-
-function StatCard({
-  label,
-  value,
-  helper,
-  highlight,
-}: {
-  label: string;
-  value: string;
-  helper: string;
-  highlight?: boolean;
-}) {
-  return (
-    <div className="theme-card rounded-[24px] px-4 py-4 transition hover:-translate-y-0.5">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">{label}</p>
-      <p className={`mt-3 text-3xl font-bold ${highlight ? 'theme-link' : 'text-slate-950 dark:text-slate-50'}`}>{value}</p>
-      <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{helper}</p>
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BUILDER_SCROLL_TARGET, consumeBuilderScrollTarget } from '@/lib/builder-scroll';
 import type { ImageAttachment } from '@/lib/image-upload';
+import BriefDetails, { describeAnswers, EMPTY_ANSWERS } from './BriefDetails';
 import ImageAttachments from './ImageAttachments';
 
 interface PromptInputProps {
@@ -40,10 +41,12 @@ const OUTPUT_PREVIEWS = [
   'Live preview, follow-up changes, and the full source code to download',
 ] as const;
 
-const IDEA_CHARACTER_LIMIT = 4000;
+/** Leaves room for the optional details below the server's limit. */
+const IDEA_CHARACTER_LIMIT = 3600;
 
 export default function PromptInput({ onSubmit, isLoading, disabled }: PromptInputProps) {
   const [idea, setIdea] = useState('');
+  const [answers, setAnswers] = useState(EMPTY_ANSWERS);
   const [images, setImages] = useState<ImageAttachment[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -104,7 +107,7 @@ export default function PromptInput({ onSubmit, isLoading, disabled }: PromptInp
       return;
     }
 
-    void onSubmit(idea.trim(), images);
+    void onSubmit([idea.trim(), describeAnswers(answers)].filter(Boolean).join('\n\n'), images);
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -168,6 +171,8 @@ export default function PromptInput({ onSubmit, isLoading, disabled }: PromptInp
               placeholder="Example: A website for a specialty coffee roastery in Cairo with our beans and prices, brewing guides, wholesale orders, and our story. Modern and warm, with a deep red."
               className="theme-input mt-5 min-h-[260px] w-full resize-none rounded-[26px] px-5 py-4 text-base leading-8 placeholder:text-slate-400"
             />
+
+            <BriefDetails answers={answers} onChange={setAnswers} disabled={isLoading || disabled} />
 
             <ImageAttachments
               images={images}

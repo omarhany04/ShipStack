@@ -10,9 +10,12 @@ ShipStack is an AI website builder. Describe a business in any language, attach 
 - **Complete, not a mockup.** Every project has multiple pages, navigation, a contact form that stores inquiries, a cart for stores, a private dashboard, a REST API, a Prisma schema with seed data, SEO metadata, and a README.
 - **Your images.** Attach up to 6 photos, a logo, or a screenshot of a look you like. Vision models describe them, and the site and its colours are built around them.
 - **Edits that stay in scope.** A follow-up request becomes a patch on the stored design, so everything it does not mention stays exactly as it was.
-- **27 free models with fallbacks.** Gemini, Groq, OpenRouter, and Cloudflare models are tried in order, with health tracking, cooldowns, and hedged requests when one is slow. Vercel AI Gateway adds 8 more once its free credit is activated.
+- **Eleven AI providers with fallbacks.** Gemini, Groq, OpenRouter, Cloudflare, Mistral, SambaNova, Cerebras, Hugging Face, OVHcloud, Kilo, and Vercel AI Gateway. New free models are discovered from the providers' own lists, limits are shared between server instances, and a slow answer starts the next model alongside it.
+- **A site even when every model is busy.** A built-in writer reads the name, city, contact details, colours, and kind of business from the brief and composes a complete site in English or Arabic.
+- **Smart editing.** Suggestions based on what the site has and lacks, instant changes to colour, style, corners, and header, a form for real contact details and the logo, and undo.
+- **Your data.** Edit records, fields, and tables of the dashboard, or import and export them as CSV.
 - **Any language.** Copy is written in the language of the brief. Arabic sites are right-to-left with Arabic typefaces.
-- **Live preview** in the browser through WebContainer, on desktop and mobile frames.
+- **Instant live preview.** A first sketch appears within a second and the finished site needs no install step, on desktop and mobile frames.
 
 ## How It Works
 
@@ -31,8 +34,8 @@ The models never write application code. They make the creative decisions (posit
 | Frontend | Next.js 14 App Router, React 18, Tailwind CSS |
 | Backend | Next.js Route Handlers, NextAuth |
 | Database | Prisma + PostgreSQL / Supabase |
-| AI | Gemini, Groq, OpenRouter, Cloudflare, Vercel AI Gateway |
-| Preview Runtime | WebContainer |
+| AI | Gemini, Groq, OpenRouter, Cloudflare, Mistral, SambaNova, Cerebras, Hugging Face, OVHcloud, Kilo, Vercel AI Gateway |
+| Preview Runtime | Prebuilt site kit in a sandboxed frame. WebContainer for projects from before the site kit |
 | Utilities | JSZip, bcryptjs, TypeScript |
 
 ## Getting Started
@@ -52,7 +55,7 @@ Required:
 - `DATABASE_URL`
 - `NEXTAUTH_SECRET`
 - `NEXTAUTH_URL`
-- At least one of `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`. All three have free tiers, and each one adds fallback models. `CLOUDFLARE_API_TOKEN` with `CLOUDFLARE_ACCOUNT_ID` adds Workers AI. On Vercel, AI Gateway needs no key: the deployment signs in with its own OIDC token. Elsewhere, set `AI_GATEWAY_API_KEY` to use it.
+- At least one of `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`. All three have free tiers, and each one adds fallback models. `CLOUDFLARE_API_TOKEN` with `CLOUDFLARE_ACCOUNT_ID` adds Workers AI. On Vercel, AI Gateway needs no key: the deployment signs in with its own OIDC token. Elsewhere, set `AI_GATEWAY_API_KEY` to use it. More keys add more capacity: `MISTRAL_API_KEY`, `SAMBANOVA_API_KEY`, `CEREBRAS_API_KEY`, `HF_TOKEN`, `OVH_AI_ENDPOINTS_ACCESS_TOKEN`, and `KILO_API_KEY`.
 
 Optional:
 
@@ -82,6 +85,12 @@ GROQ_API_KEY=your_groq_api_key_here
 OPENROUTER_API_KEY=your_openrouter_api_key_here
 # CLOUDFLARE_API_TOKEN=your_workers_ai_token_here
 # CLOUDFLARE_ACCOUNT_ID=your_cloudflare_account_id_here
+# MISTRAL_API_KEY=your_mistral_key_here
+# SAMBANOVA_API_KEY=your_sambanova_key_here
+# CEREBRAS_API_KEY=your_cerebras_key_here
+# HF_TOKEN=your_hugging_face_token_here
+# OVH_AI_ENDPOINTS_ACCESS_TOKEN=your_ovh_token_here
+# KILO_API_KEY=your_kilo_key_here
 # AI_GATEWAY_API_KEY=your_ai_gateway_key_here
 
 DATABASE_URL="postgresql://postgres.your-project-ref:your-password@aws-1-your-region.pooler.supabase.com:5432/postgres"
@@ -99,8 +108,8 @@ NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=false
 | `npm run build` | Pack the site kit, run `prisma generate`, and build the production app |
 | `npm run start` | Start the production server |
 | `npm run lint` | Run Next.js linting |
-| `npm run type-check` | Type-check the app and the site kit |
-| `npm run kit:build` | Pack `site-kit/` into the generator. Run it after changing the kit |
+| `npm run type-check` | Type-check the app, the site kit, and the preview |
+| `npm run kit:build` | Pack `site-kit/` into the generator and build the preview from it. Run it after changing the kit |
 | `npm run db:generate` | Generate Prisma client |
 | `npm run db:push` | Push Prisma schema to the database |
 | `npm run db:seed` | Seed the database |
@@ -113,7 +122,7 @@ flowchart LR
     UI --> GenerateAPI["/api/generate"]
     UI --> ProjectsAPI["/api/projects"]
     UI --> ChatAPI["/api/chat"]
-    UI --> Preview["WebContainer preview"]
+    UI --> Preview["Instant preview frame"]
     UI --> Zip["Zip download in the browser"]
 
     GenerateAPI --> Validation["Input + image validation"]
@@ -130,6 +139,8 @@ flowchart LR
     Orchestrator --> OpenRouter["OpenRouter"]
     Orchestrator --> Cloudflare["Cloudflare Workers AI"]
     Orchestrator --> Gateway["Vercel AI Gateway"]
+    Orchestrator --> More["Mistral, SambaNova, Cerebras,<br/>Hugging Face, OVHcloud, Kilo"]
+    Designer --> Writer["Built-in writer when no model answers"]
 
     Renderer --> ProjectService["Project service"]
     ProjectsAPI --> ProjectService
@@ -142,7 +153,7 @@ flowchart LR
 flowchart TD
     Request["AI task"] --> Chain["Build the model chain for the task<br/>skip models without a key, vision, or enough tokens"]
     Chain --> Call["Call the next healthy model"]
-    Call --> Slow{"No answer after 9 s?"}
+    Call --> Slow{"No answer after 4 s?"}
     Slow -- Yes --> Hedge["Start the next model alongside it"]
     Hedge --> Valid
     Slow -- No --> Valid{"Valid JSON that passes the task's checks?"}
@@ -162,41 +173,41 @@ sequenceDiagram
     participant AI as AI orchestrator
     participant Site as Site designer
     participant DB as Project service
-    participant WC as WebContainer
+    participant PV as Preview frame
 
     UI->>API: brief, attached images
+    API-->>UI: sketch from ready-made copy
+    UI->>PV: show the sketch
     API->>AI: describe images
     API->>AI: plan brand, pages, data models
     API->>Site: choose direction, palette, fonts
+    API-->>UI: draft of the planned site
     par Home, inner pages, sample records
         Site->>AI: write content as JSON
     end
     Site-->>API: validated design
-    API->>API: render the project
-    API->>DB: save blueprint and files
-    API-->>UI: files, blueprint
-    UI->>WC: boot live preview
+    API->>DB: save blueprint
+    API-->>UI: blueprint
+    UI->>UI: render the project files
+    UI->>PV: show the finished site
     UI->>API: follow-up request
     API->>AI: patch for the stored design
-    API-->>UI: updated files, applied to the running preview
+    API-->>UI: updated blueprint, applied to the running preview
 ```
 
 ## Preview Runtime Flow
 
 ```mermaid
 flowchart TD
-    Files["Prepared generated files"] --> FS["Build virtual file system tree"]
-    FS --> PkgRewrite["Rewrite package.json for preview"]
-    PkgRewrite --> MockPrisma["Inject Prisma mock into src/lib/prisma.ts"]
-    MockPrisma --> Mount["Mount files into WebContainer"]
-    Mount --> Install["npm install --legacy-peer-deps"]
-    Install --> Dev["npm run dev"]
-    Dev --> Ready["server-ready event"]
-    Ready --> Embedded["Embedded iframe preview"]
-    Ready --> Standalone["Standalone preview page"]
+    Kit["site-kit/ components"] --> Bundle["kit:build bundles them once<br/>into public/site-preview"]
+    Bundle --> Frame["Sandboxed frame without access to ShipStack"]
+    Blueprint["Blueprint of the site"] --> Payload["Theme, pages, and records"]
+    Payload -- postMessage --> Frame
+    Frame --> Embedded["Embedded preview"]
+    Frame --> Standalone["Standalone preview page"]
 ```
 
-The preview runs the same project without a database. ShipStack swaps the generated Prisma client for an in-memory one filled with the site's sample records, so the dashboard and API work in the browser. Follow-up edits are written into the running preview instead of rebooting it.
+The preview runs the same components as the downloaded project, with an in-memory database filled with the site's records, so the dashboard, forms, and cart work in the browser. Edits are posted into the running preview. Projects from before the site kit still run in WebContainer.
 
 ## Persistence Model
 
@@ -256,7 +267,8 @@ Projects are the central unit in persistence. Each saved project can own one cur
 
 ```text
 site-kit/                 Components, dashboard, and API helpers shipped with every generated site
-scripts/                  Packs site-kit/ into the generator
+site-preview/             Entry point that runs the kit in the browser preview
+scripts/                  Packs site-kit/ into the generator and bundles the preview
 prisma/                   Schema of ShipStack itself
 src/
   ai/                     Model catalog, provider clients, orchestrator, health tracking
@@ -292,8 +304,7 @@ src/
 
 ## Known Constraints
 
-- Free-tier quotas affect speed. A new site usually takes 15 to 60 seconds, plus about a minute for the first preview to install.
-- The live preview needs a browser that supports WebContainer. Chromium-based browsers work best.
+- Free-tier quotas affect speed. A first sketch shows within a second and the finished site usually takes 15 to 60 seconds. When all free quotas are used up, the built-in writer takes over.
 - Prices, opening hours, and similar details that are missing from the brief are placeholders to review before publishing.
 - Generated stores have a cart that sends the order as an inquiry. Online payment is not included.
 

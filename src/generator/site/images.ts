@@ -21,10 +21,25 @@ const GROUPS = PHOTO_LIBRARY.map(([tags, photos]) => ({
   }),
 }));
 
+type Gender = 'man' | 'woman';
+
+const FOR_WOMEN = /\b(wom[ae]n|ladies|lady|girls?|bridal|female)\b|سيدات|نساء|نسائي|للبنات|حريمي/i;
+const FOR_MEN = /\b(m[ae]n|gentlem[ae]n|male|barber\w*)\b|رجال|حلاق/i;
+
+/** Whose photos would look wrong on a site for women only, or for men only. */
+export function getUnfittingGender(about: string): Gender | undefined {
+  const isForWomen = FOR_WOMEN.test(about);
+  const isForMen = FOR_MEN.test(about);
+  return isForWomen === isForMen ? undefined : isForWomen ? 'man' : 'woman';
+}
+
 /** Subjects offered to the model, so it only asks for photos that exist. */
 export const PHOTO_SUBJECTS = PHOTO_LIBRARY.map(([tags]) => tags);
 
 function normalizeWord(word: string) {
+  if (word === 'women' || word === 'men') {
+    return word.replace('men', 'man');
+  }
   return word.length > 3 ? word.replace(/ies$/, 'y').replace(/s$/, '') : word;
 }
 
@@ -32,7 +47,10 @@ function normalizeWord(word: string) {
 const GROUP_TAGS = GROUPS.map((group) => group.tags.map(normalizeWord));
 
 function scoreGroup(tags: string[], words: Set<string>) {
-  const matches = tags.filter((tag) => words.has(tag)).length;
+  const matched = tags.filter((tag) => words.has(tag));
+  // "Business woman" is not about every photo that shows a woman.
+  const isOnlyGender = tags[0] !== 'portrait' && matched.every((tag) => tag === 'man' || tag === 'woman');
+  const matches = isOnlyGender ? 0 : matched.length;
   // Prefer the group that is mostly about the subject over one that merely mentions it.
   return matches === 0 ? 0 : matches + matches / tags.length;
 }
@@ -42,7 +60,8 @@ export class PhotoPicker {
 
   constructor(
     private readonly random: Random,
-    alreadyUsed: Iterable<string> = []
+    alreadyUsed: Iterable<string> = [],
+    private readonly unfitting?: Gender
   ) {
     for (const src of alreadyUsed) {
       const id = src.match(/photo-([\w-]+)/)?.[1];
@@ -70,7 +89,7 @@ export class PhotoPicker {
   private rank(subject: string) {
     const words = new Set(subject.toLowerCase().split(/[^a-z]+/).filter(Boolean).map(normalizeWord));
     return GROUPS.map((group, index) => ({ group, score: scoreGroup(GROUP_TAGS[index], words) }))
-      .filter((entry) => entry.score > 0)
+      .filter((entry) => entry.score > 0 && !(this.unfitting && entry.group.tags.includes(this.unfitting)))
       .sort((left, right) => right.score - left.score);
   }
 

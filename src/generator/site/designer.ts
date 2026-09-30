@@ -8,7 +8,7 @@ import { cleanClaims, cleanSections, dropInventedFacts, dropRepeatedQuestions } 
 import { isHexColor } from './color';
 import { composePage, composeSamples } from './composer';
 import { DIRECTIONS } from './directions';
-import { PhotoPicker } from './images';
+import { getUnfittingGender, PhotoPicker } from './images';
 import { getLabels } from './labels';
 import { asList, asObject, cleanText, compact, oneOf, parseContact, type RawObject } from './parse';
 import { buildEditPrompt, buildImageAnalysisPrompt, buildPagesPrompt, buildSamplesPrompt } from './prompts';
@@ -264,10 +264,12 @@ function createContext(input: {
   uploads: DescribedImage[];
   routes: string[];
   photoSubject: string;
+  /** What the site is about, to leave out photos that do not fit its audience. */
+  about: string;
   language: string;
   existing?: SiteContent;
 }): SectionContext {
-  const { existing, seed, ...rest } = input;
+  const { existing, seed, about, ...rest } = input;
   const random = createRandom(seed);
   const knownImages = new Map<string, SiteImage>();
   const usedVariants = new Map<string, number>();
@@ -284,7 +286,7 @@ function createContext(input: {
     random,
     knownImages,
     usedVariants,
-    photos: new PhotoPicker(random, [...knownImages.values()].map((image) => image.src)),
+    photos: new PhotoPicker(random, [...knownImages.values()].map((image) => image.src), getUnfittingGender(about)),
     contactHref: getContactHref(input.routes),
   };
 }
@@ -440,6 +442,7 @@ export async function designSite(input: Blueprint, options: DesignOptions): Prom
     uploads,
     routes: publicPages.map((page) => page.route),
     photoSubject: brand.photoSubject,
+    about: [brand.displayName, brand.tagline, brand.photoSubject, blueprint.description].join(' '),
     language: brand.language,
   });
 
@@ -499,6 +502,7 @@ export async function syncSite(input: Blueprint, options: DesignOptions): Promis
     uploads: options.uploads ?? [],
     routes: publicPages.map((page) => page.route),
     photoSubject: brand.photoSubject,
+    about: [brand.displayName, brand.tagline, brand.photoSubject, blueprint.description].join(' '),
     language: site.content.language,
     existing: site.content,
   });
@@ -707,6 +711,7 @@ export async function applySitePatch(
     uploads,
     routes: [...existingPages, ...addedPages].map((page) => page.route),
     photoSubject: brand.photoSubject,
+    about: [brand.displayName, brand.tagline, brand.photoSubject, blueprint.description].join(' '),
     language,
     existing: site.content,
   });

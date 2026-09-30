@@ -6,6 +6,7 @@ import type {
   BlueprintPage,
 } from '@/validators/blueprint.validator';
 import { getLabels } from './labels';
+import { capitalize } from './text';
 import type { SampleRecord, SiteSpec } from './types';
 
 export interface ResolvedField {
@@ -263,6 +264,19 @@ function toSampleValue(field: ResolvedField, value: unknown): SampleRecord[strin
   }
 }
 
+/** Fields whose exact spelling matters. */
+const EXACT_FIELD = /email|url|link|slug|sku|code|handle|username|currency|unit/i;
+const PERSON_FIELD = /^(full|first|last|customer|client|patient|guest|member|author|owner|agent)_?name$|^(instructor|trainer|coach|teacher|author|doctor|chef|stylist|agent|barber|dentist|lawyer|therapist)$/i;
+
+function fixCase(field: ResolvedField, value: SampleRecord[string]) {
+  if (typeof value !== 'string' || (field.type !== 'string' && field.type !== 'text') || EXACT_FIELD.test(field.name)) {
+    return value;
+  }
+  return PERSON_FIELD.test(field.name) && value === value.toLowerCase()
+    ? value.replace(/(^|[\s-])([a-z])/g, (match) => match.toUpperCase())
+    : capitalize(value);
+}
+
 /** Keeps the usable records and links them to each other. Incomplete records are dropped. */
 export function cleanSamples(raw: unknown, models: ResolvedModel[]): Record<string, SampleRecord[]> {
   const source = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
@@ -292,7 +306,7 @@ export function cleanSamples(raw: unknown, models: ResolvedModel[]): Record<stri
         if (value === undefined) {
           return;
         }
-        record[field.name] = value;
+        record[field.name] = fixCase(field, value);
       }
       samples[model.name].push(record);
     });

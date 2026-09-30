@@ -2,6 +2,7 @@ import { DIRECTIONS } from './directions';
 import type { PhotoPicker } from './images';
 import { asList, asObject, cleanText, compact, oneOf, parseItem, SECTION_TYPES, type RawObject } from './parse';
 import { pick, shuffle, type Random } from './random';
+import { capitalize } from './text';
 import type {
   DescribedImage,
   SectionItem,
@@ -212,6 +213,19 @@ function chooseVariant(type: SectionType, options: string[], context: SectionCon
   return variant;
 }
 
+function capitalizeItem(item: SectionItem): SectionItem {
+  return compact({
+    ...item,
+    title: capitalize(item.title),
+    text: item.text && capitalize(item.text),
+    points: item.points?.map(capitalize),
+  });
+}
+
+function capitalizeLink(link: SiteLink | undefined) {
+  return link && { ...link, label: capitalize(link.label) };
+}
+
 /** Turns model output into a section that is guaranteed to render, or null when it is unusable. */
 export function buildSection(raw: RawObject, id: string, isPageHero: boolean, context: SectionContext): SiteSection | null {
   if (getProblem(raw)) {
@@ -220,7 +234,7 @@ export function buildSection(raw: RawObject, id: string, isPageHero: boolean, co
 
   const type = oneOf(raw.type, SECTION_TYPES) as SectionType;
   const title = cleanText(raw.title, 240);
-  const items = resolveItems(type, raw, context);
+  const items = resolveItems(type, raw, context).map(capitalizeItem);
   const options = avoidRepeatedPhotos(type, getUsableVariants(type, items, isPageHero, context), raw.photo, context);
   const requested = cleanText(raw.variant, 30);
   const variant = requested && options.concat(type === 'hero' && !isPageHero ? VARIANTS.hero : []).includes(requested)
@@ -232,11 +246,11 @@ export function buildSection(raw: RawObject, id: string, isPageHero: boolean, co
     variant,
     tone: oneOf(raw.tone, TONES) ?? 'base',
     eyebrow: type === 'hero' || type === 'story' ? cleanText(raw.eyebrow, 60) : undefined,
-    title,
-    text: cleanText(raw.text, 2400),
+    title: title && capitalize(title),
+    text: capitalize(cleanText(raw.text, 2400) ?? '') || undefined,
     items: items.length > 0 ? items : undefined,
-    cta: resolveLink(raw.cta, context),
-    secondaryCta: resolveLink(raw.secondaryCta, context),
+    cta: capitalizeLink(resolveLink(raw.cta, context)),
+    secondaryCta: capitalizeLink(resolveLink(raw.secondaryCta, context)),
   });
   attachImages(section, raw, context);
   return type === 'gallery' && countImages(section) < 4 ? null : section;

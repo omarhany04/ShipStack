@@ -145,7 +145,7 @@ function DeviceButton({
       title={label}
       aria-label={label}
       className={`inline-flex h-10 w-10 items-center justify-center rounded-full transition ${
-        active ? 'bg-[color:var(--brand-ink)] text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
+        active ? 'bg-[color:var(--brand-ink)] text-white dark:text-slate-950 shadow-sm' : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
       }`}
     >
       {icon}

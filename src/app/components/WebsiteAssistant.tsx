@@ -70,7 +70,7 @@ export default function WebsiteAssistant() {
     fullText: string;
   } | null>(null);
 
-  const shouldHide = pathname?.startsWith('/auth');
+  const shouldHide = pathname?.startsWith('/auth') || pathname === '/preview';
 
   useEffect(() => {
     if (!pathname) {

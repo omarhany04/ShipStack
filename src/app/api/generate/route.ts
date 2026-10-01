@@ -53,7 +53,13 @@ export async function POST(request: NextRequest): Promise<Response> {
       return errorResponse('The attached images could not be read. Attach up to 6 JPG, PNG, or WebP images.', 400, requestId);
     }
 
-    const user = await getCurrentUser().catch(() => null);
+    const user = await getCurrentUser().catch((error) => {
+      // Only a missing sign-in is one. A database problem must not tell a signed-in client to sign in.
+      if (error instanceof Error && error.message === 'Unauthorized') {
+        return null;
+      }
+      throw error;
+    });
     if (!user) {
       return errorResponse('Authentication required.', 401, requestId);
     }

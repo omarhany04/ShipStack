@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { getRuntimeDatabaseUrl } from './database-url';
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -6,6 +7,7 @@ const globalForPrisma = globalThis as unknown as {
 
 function createPrismaClient() {
   return new PrismaClient({
+    datasourceUrl: getRuntimeDatabaseUrl(process.env.DATABASE_URL),
     log:
       process.env.NODE_ENV === 'development' && process.env.PRISMA_QUERY_LOGS === 'true'
         ? ['query', 'error', 'warn']

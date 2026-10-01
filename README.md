@@ -310,6 +310,6 @@ src/
 
 ## Recommended Local / Deployment Setup
 
-- Local development: Next.js + Prisma + Supabase session-pooler connection string.
+- Local development: Next.js + Prisma + Supabase session-pooler connection string. The app itself switches to the transaction pooler (port 6543), so many visitors can share the connections.
 - Auth: NextAuth credentials by default, optional Google sign-in when Google env vars are provided.
 - Deployment: Vercel + Supabase is the most natural setup for the current project structure.

@@ -13,6 +13,10 @@ const RETIRED_MODEL_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 const AUTH_COOLDOWN_MS = 10 * 60 * 1000;
 const SLOW_MODEL_MS = 3 * 60 * 1000;
 const SPREAD_OVER = 6;
+/** The account has no payment method, so none of the provider's models will answer. */
+const NEEDS_CARD = /customer_verification_required|payment_method_required|add a (?:credit )?card/i;
+/** Only this model is outside the free plan. The provider's other models still work. */
+const OUTSIDE_PLAN = /tier_not_allowed/i;
 
 /** Tracks cooldowns per model, because free quotas are counted per model, not per provider. */
 class ModelHealthManager {
@@ -101,12 +105,11 @@ class ModelHealthManager {
 
     let cooldownMs = 0;
     const status = providerError?.statusCode;
-    if (/customer_verification_required/.test(state.lastError)) {
-      // The free AI Gateway credit is not activated on this account, so no model there will answer.
+    if (NEEDS_CARD.test(state.lastError)) {
       this.providerDisabledUntil.set(ref.provider, Date.now() + RETIRED_MODEL_COOLDOWN_MS);
       cooldownMs = RETIRED_MODEL_COOLDOWN_MS;
       // Any other 403 from AI Gateway is about one model outside the free tier, not a bad sign-in.
-    } else if (status === 403 && ref.provider === AIProvider.VERCEL) {
+    } else if (status === 403 && (ref.provider === AIProvider.VERCEL || OUTSIDE_PLAN.test(state.lastError))) {
       cooldownMs = RETIRED_MODEL_COOLDOWN_MS;
     } else if (status === 401 || status === 403) {
       this.providerDisabledUntil.set(ref.provider, Date.now() + AUTH_COOLDOWN_MS);

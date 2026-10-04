@@ -31,10 +31,11 @@ export async function GET(_request: NextRequest, { params }: RouteParams): Promi
       );
     }
 
+    console.error('[API] Failed to load project:', error);
     return NextResponse.json(
       {
         success: false,
-        error: `Failed to load project: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        error: 'Failed to load project. Please try again.',
       },
       { status: 500 }
     );
@@ -61,10 +62,11 @@ export async function DELETE(
       );
     }
 
+    console.error('[API] Failed to delete project:', error);
     return NextResponse.json(
       {
         success: false,
-        error: `Failed to delete project: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        error: 'Failed to delete project. Please try again.',
       },
       { status: 500 }
     );

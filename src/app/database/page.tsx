@@ -379,6 +379,7 @@ export default async function DatabasePage() {
       </div>
     );
   } catch (error) {
+    console.error('[Database explorer] Failed to load:', error);
     return (
       <div className="mx-auto max-w-3xl px-4 py-20 sm:px-6 lg:px-8">
         <BuilderBackLink
@@ -394,7 +395,7 @@ export default async function DatabasePage() {
             We couldn&apos;t load the database view
           </h1>
           <p className="mt-4 text-sm leading-7 text-slate-600 dark:text-slate-300">
-            {error instanceof Error ? error.message : 'Something unexpected happened while loading the live database explorer.'}
+            The live data could not be read just now. Refresh the page in a few seconds.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Link href="/account" className="theme-button-secondary inline-flex rounded-full px-5 py-3 text-sm font-semibold">

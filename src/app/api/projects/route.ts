@@ -33,10 +33,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       );
     }
 
+    console.error('[API] Failed to load projects:', error);
     return NextResponse.json(
       {
         success: false,
-        error: `Failed to load projects: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        error: 'Failed to load projects. Please try again.',
       },
       { status: 500 }
     );

@@ -23,10 +23,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       recentErrors,
     });
   } catch (error) {
+    console.error('[API] Failed to fetch usage stats:', error);
     return NextResponse.json(
       {
         success: false,
-        error: `Failed to fetch usage stats: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        error: 'Failed to fetch usage stats. Please try again.',
       },
       { status: 500 }
     );

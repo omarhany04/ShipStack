@@ -1,4 +1,5 @@
 import { getEnvConfig } from '@/config/env';
+import { runInBackground } from '@/lib/background';
 import { aiCache } from './cache';
 import { GeminiClient } from './gemini';
 import { healthManager } from './health';
@@ -54,7 +55,7 @@ class AIOrchestrator {
         fromCache: true,
         timestamp: Date.now(),
       };
-      void this.logUsageSuccess(response);
+      runInBackground(this.logUsageSuccess(response));
       return response;
     }
 
@@ -164,7 +165,7 @@ class AIOrchestrator {
             running -= 1;
             if (!settled) {
               healthManager.recordSuccess(ref);
-              void this.logUsageSuccess(response);
+              runInBackground(this.logUsageSuccess(response));
               aiLogger.info(`Request succeeded with ${ref.model}`, ref.provider, request.task, {
                 latencyMs: response.latencyMs,
               });
@@ -182,7 +183,7 @@ class AIOrchestrator {
             healthManager.recordFailure(ref, error);
             aiLogger.warn(`Model failed: ${lastError}`, ref.provider, request.task);
             if (error instanceof AIProviderError) {
-              void this.logUsageFailure(error, request.task);
+              runInBackground(this.logUsageFailure(error, request.task));
             }
             startNext();
           }

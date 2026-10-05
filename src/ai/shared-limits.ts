@@ -1,3 +1,4 @@
+import { runInBackground } from '@/lib/background';
 import { healthManager } from './health';
 import { getWaitFromBody } from './http';
 import { PROVIDERS } from './providers';
@@ -43,6 +44,7 @@ export async function syncSharedLimits() {
       .finally(() => {
         pending = null;
       });
+    runInBackground(pending);
   }
   if (pending) {
     await Promise.race([pending, new Promise((resolve) => setTimeout(resolve, MAX_WAIT_MS))]);

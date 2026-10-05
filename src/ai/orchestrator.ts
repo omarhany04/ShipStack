@@ -26,6 +26,8 @@ const HEDGE_DELAY_MS = 4_000;
 const BUSY_HEDGE_DELAY_MS = 15_000;
 const BUSY_REQUESTS = 24;
 const MAX_PARALLEL_ATTEMPTS = 4;
+/** When that many are all silent, one more starts after each of these waits instead of waiting for a failure. */
+const STALLED_DELAY_MS = 7_000;
 /** A model that is silent for this long moves to the back of the queue for later requests. */
 const SLOW_AFTER_MS = 25_000;
 
@@ -189,11 +191,12 @@ class AIOrchestrator {
           }
         );
 
-        hedgeTimer = setTimeout(() => {
-          if (running < MAX_PARALLEL_ATTEMPTS) {
-            startNext();
-          }
-        }, healthManager.getTotalRunning() > BUSY_REQUESTS ? BUSY_HEDGE_DELAY_MS : HEDGE_DELAY_MS);
+        const isBusy = healthManager.getTotalRunning() > BUSY_REQUESTS;
+        const isFull = running >= MAX_PARALLEL_ATTEMPTS;
+        if (isBusy && isFull) {
+          return;
+        }
+        hedgeTimer = setTimeout(startNext, isBusy ? BUSY_HEDGE_DELAY_MS : isFull ? STALLED_DELAY_MS : HEDGE_DELAY_MS);
       };
 
       startNext();

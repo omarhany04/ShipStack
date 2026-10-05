@@ -177,7 +177,7 @@ export default function AccountSettingsClient({
       <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
         <section className="glass-panel-strong rounded-[30px] p-6 shadow-soft sm:p-8">
           <div className="flex flex-col gap-6 md:flex-row md:items-start">
-            <div className="flex flex-col items-center gap-4">
+            <div className="flex shrink-0 flex-col items-center gap-4 md:w-44">
               {avatarPreview ? (
                 <img
                   src={avatarPreview}
@@ -216,7 +216,7 @@ export default function AccountSettingsClient({
               </p>
             </div>
 
-            <div className="flex-1 space-y-5">
+            <div className="min-w-0 flex-1 space-y-5">
               <div>
                 <label htmlFor="name" className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">
                   Full name

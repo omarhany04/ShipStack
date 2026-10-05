@@ -13,8 +13,8 @@ const RETIRED_MODEL_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 const AUTH_COOLDOWN_MS = 10 * 60 * 1000;
 const SLOW_MODEL_MS = 3 * 60 * 1000;
 const SPREAD_OVER = 6;
-/** The account has no payment method, so none of the provider's models will answer. */
-const NEEDS_CARD = /customer_verification_required|payment_method_required|add a (?:credit )?card/i;
+/** The account has no payment method or paid plan, so none of the provider's models will answer. */
+const NEEDS_CARD = /customer_verification_required|payment_method_required|no_api_budget|add a (?:credit )?card/i;
 /** Only this model is outside the free plan. The provider's other models still work. */
 const OUTSIDE_PLAN = /tier_not_allowed/i;
 
